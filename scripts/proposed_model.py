@@ -16,6 +16,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, precision_recall_curve, roc_auc_score
 from sklearn.model_selection import StratifiedGroupKFold, StratifiedKFold
 
+from scripts.hard_timeout import failure_reason, run_with_hard_timeout
 from scripts.run_experiments import (
     FEATURES,
     PAPER_PATHS,
@@ -31,7 +32,6 @@ from scripts.run_experiments import (
     now_utc,
     transform_pair,
 )
-from scripts.hard_timeout import failure_reason, run_with_hard_timeout
 
 EXTENSION_RESULTS = RESULTS / "extension_results.csv"
 ALT_MODELS = ["PaRSEL", "PAC", "Ridge", "SGD", "XGBoost", "LogisticRegression"]

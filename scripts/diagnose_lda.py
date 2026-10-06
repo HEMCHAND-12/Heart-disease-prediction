@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 
+from scripts.hard_timeout import failure_reason, run_with_hard_timeout
 from scripts.run_experiments import (
     PAPER_PATHS,
     SEED,
@@ -23,7 +24,6 @@ from scripts.run_experiments import (
     now_utc,
     transform_pair,
 )
-from scripts.hard_timeout import failure_reason, run_with_hard_timeout
 
 MODELS = ["PAC", "Ridge", "SGD", "XGBoost", "LogitBoost_surrogate"]
 

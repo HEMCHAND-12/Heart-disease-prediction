@@ -8,6 +8,7 @@ from sklearn.ensemble import GradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedKFold
 
+from scripts.hard_timeout import failure_reason, run_with_hard_timeout
 from scripts.proposed_model import (
     _append_extension,
     _default_record,
@@ -27,7 +28,6 @@ from scripts.run_experiments import (
     model_scores,
     transform_pair,
 )
-from scripts.hard_timeout import failure_reason, run_with_hard_timeout
 
 CACHE_DIR = RESULTS / "e4_cache"
 BASE_MODELS = ("PAC", "Ridge", "SGD", "XGBoost")

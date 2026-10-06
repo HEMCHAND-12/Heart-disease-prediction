@@ -2,6 +2,67 @@
 
 Updated: 2026-09-30
 
+## Final Model Selection (2026-10-06)
+
+Selection uses cross-validation and training-derived evidence only. The untouched
+test split is excluded from model and threshold selection. The E1/E4/E5 F1 means
+below are the saved seed-level CV means and their 95% t intervals:
+
+| Candidate | CV mean F1 (95% CI) | Decision evidence |
+|---|---:|---|
+| E1 PaRSEL, ROS, gradient-boosting meta-learner | 0.7836 [0.7707, 0.7965] | Baseline candidate |
+| E4 ROS, LogitBoost-style meta-learner | 0.8067 [0.8025, 0.8110] | Higher than baseline |
+| E4 ROS, logistic-regression meta-learner | 0.7908 [0.7889, 0.7926] | Simpler meta-learner, lower F1 |
+| E5 class-weighted, LogitBoost-style | 0.8080 [0.8036, 0.8124] | Second-highest candidate |
+| E5 ROS, LogitBoost-style | 0.8067 [0.8025, 0.8110] | Matches E4 ROS configuration |
+| E5 SMOTE, LogitBoost-style | 0.8122 [0.8097, 0.8147] | Highest candidate mean F1 |
+| E5 SMOTE, logistic-regression meta-learner | 0.8017 [0.7974, 0.8060] | Below the selected candidate |
+| E6 isotonic calibration | No CV F1 interval recorded | Its saved Brier comparison is test-set based and baseline-specific, so it is not selection evidence for a different candidate |
+
+RFE selected all eight predictors and is treated as no reduction. I select the
+E5 SMOTE + LogitBoost-style surrogate with all eight predictors. It has the
+highest saved CV mean F1 and its lower confidence bound is above the next
+candidate's mean. The meta-estimator uses E5's 100-tree gradient boosting
+configuration, not the distinct 400-tree Phase 1 paper-parameter surrogate.
+No isotonic calibrator is selected because there is no candidate-matched,
+training-only CV calibration comparison in the saved evidence. This is also the
+simpler choice given that limitation.
+
+The two operating thresholds will be derived from one group-safe holdout within
+the training split only: the default threshold maximizes validation F1; the
+screening threshold is the highest validation threshold that achieves recall
+of at least 0.90. The default app option is max-F1 because it is the balanced
+F1 operating point; screening is an explicitly separate high-recall trade-off.
+Both thresholds and the validation procedure will be frozen in the final model
+artifact/card. The test set will be evaluated only after this choice and final
+training are complete.
+
+Final training outcome: the selected SMOTE + LogitBoost-style model was trained
+on all 79,999 paper-faithful training rows (73,199 negative, 6,800 positive).
+The separate group-safe train validation fold contained 16,000 rows (14,640
+negative, 1,360 positive). It froze the default max-F1 threshold at 0.586495
+and the screening threshold at 0.108906. The final artifact has no calibrator;
+its model card identifies the positive-class score as uncalibrated. Both
+thresholds were fixed before evaluation on the untouched test split.
+
+One test evaluation used the frozen probabilities at both thresholds. At the
+default max-F1 point, the final model scored 0.9695 accuracy, 0.9690 precision,
+0.6618 recall, 0.7864 F1, 0.9980 specificity, 0.8299 balanced accuracy,
+0.9710 ROC-AUC, 0.8564 PR-AUC, and 0.0255 Brier score; its confusion counts
+were [TN 18,265, FP 36, FN 575, TP 1,125]. The screening point scored 0.9152
+accuracy, 0.5005 precision, 0.8706 recall, 0.6356 F1, 0.9193 specificity,
+0.8949 balanced accuracy, with [TN 16,824, FP 1,477, FN 220, TP 1,480]. The
+same score vector gives ROC-AUC 0.9710, PR-AUC 0.8564, and Brier 0.0255 at
+either threshold.
+
+Compared with the Phase 1 ROS baseline's default threshold on the same test
+set (accuracy 0.9544, precision 0.7472, recall 0.7006, F1 0.7231, specificity
+0.9780, balanced accuracy 0.8393, ROC-AUC 0.9607, PR-AUC 0.6470), the final
+default point is better on accuracy, precision, F1, specificity, ROC-AUC, PR-AUC,
+and Brier, and lower on recall and balanced accuracy. The paired tests
+detect a difference (McNemar p=7.69e-41; DeLong p=1.39e-19); this supports a
+F1/ranking improvement with the stated trade-offs, not universal superiority.
+
 ## Data and Split
 
 - The primary target is the `diabetes` column in the 100,000-row diabetes source. `cardio_train.csv` is not merged or used in this experiment.

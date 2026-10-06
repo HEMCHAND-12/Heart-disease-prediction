@@ -16,7 +16,6 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from scripts.hard_timeout import ExperimentTimeout, failure_reason, run_with_hard_timeout
 from imblearn.over_sampling import ADASYN, SMOTE, BorderlineSMOTE, RandomOverSampler
 from scipy.stats import randint
 from sklearn.compose import ColumnTransformer
@@ -45,6 +44,8 @@ from sklearn.model_selection import (
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OrdinalEncoder, StandardScaler
 from xgboost import XGBClassifier
+
+from scripts.hard_timeout import ExperimentTimeout, failure_reason, run_with_hard_timeout
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "data" / "diabetes_prediction_dataset.csv"

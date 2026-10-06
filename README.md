@@ -30,6 +30,21 @@ source .venv/bin/activate
 
 The paper's reported results are research benchmarks, not clinical advice.
 
+## Run the demo
+
+Install the dependencies from the project virtual environment, then start the
+Streamlit app from the repository root:
+
+```bash
+source .venv/bin/activate
+streamlit run app.py
+```
+
+The demo uses the frozen model, preprocessing, and train-only max-F1 or
+high-recall threshold saved under `models/`. Its fields are limited to the
+training data ranges. The displayed probability score is uncalibrated. For
+educational use only, not a medical diagnosis. Trained on a public dataset.
+
 ## Reference
 
 Noor, A., Javaid, N., Alrajeh, N., Mansoor, B., Khaqan, A., and Bouk, S. H.

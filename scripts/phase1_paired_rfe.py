@@ -6,9 +6,9 @@ import json
 
 import pandas as pd
 
+from scripts.hard_timeout import ExperimentTimeout, run_with_hard_timeout
 from scripts.proposed_model import _delong_pvalue, _mcnemar_pvalue
 from scripts.run_experiments import PAPER_PATHS, RESULTS, TARGET, _fit_phase1_model
-from scripts.hard_timeout import ExperimentTimeout, run_with_hard_timeout
 
 
 def run() -> None:

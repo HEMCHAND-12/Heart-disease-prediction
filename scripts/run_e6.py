@@ -8,10 +8,10 @@ from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss, precision_recall_curve
 
+from scripts.extension_extra import save_reliability_diagram
 from scripts.hard_timeout import failure_reason, run_with_hard_timeout
 from scripts.proposed_model import _append_extension, _default_record, extension_completed_run_keys
-from scripts.run_experiments import RESULTS, PAPER_PATHS, TARGET, metrics
-from scripts.extension_extra import save_reliability_diagram
+from scripts.run_experiments import PAPER_PATHS, RESULTS, TARGET, metrics
 
 
 def _fit_calibrator(method: str, scores: np.ndarray, targets: np.ndarray):
@@ -38,7 +38,7 @@ def _max_f1_threshold(targets: np.ndarray, probabilities: np.ndarray) -> float:
 
 
 def _recall_threshold(targets: np.ndarray, probabilities: np.ndarray, target_recall: float = 0.90) -> float:
-    precision, recall, thresholds = precision_recall_curve(targets, probabilities)
+    _precision, recall, thresholds = precision_recall_curve(targets, probabilities)
     valid = np.flatnonzero(recall[:-1] >= target_recall)
     return float(thresholds[valid[-1]]) if len(valid) else 0.0
 
