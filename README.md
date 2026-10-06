@@ -1,158 +1,145 @@
-# Diabetes Risk Modeling: PaRSEL Baseline and PaRSEL+ Extension
+# A Leakage-Free Stacking Framework for Diabetes Risk Prediction: Critical Evaluation and Extension of PaRSEL
 
-B.Tech major project extending, not copying or claiming to reproduce, Noor et
-al.'s PaRSEL approach (IEEE Access, 2023). Phase 1 establishes a leakage-safe
-baseline; Phase 2 proposes PaRSEL+ with stricter evaluation, operating-threshold
-selection, calibration, subgroup analysis, and external validation. The base
-paper's title says heart disease, but its primary 100,000-row dataset and target
-are diabetes.
+This project critically reproduces the main experiments of Noor et al. (IEEE
+Access, 2023) on the diabetes dataset matching the paper's reported features
+and class counts, then extends the evaluation with leakage controls, validation
+thresholds, calibration and statistical comparisons. The paper's title says
+“heart disease,” but its main-table dataset is the diabetes prediction data;
+the word “diabetes” does not appear in the paper. A separate cardiovascular
+track uses the tracked 70,000-row `data/cardio_train.csv` and is reported as an
+extension against Table 12. No two datasets are merged.
 
-## Environment
+The repository name refers to heart disease, while the paper's main experiment
+data is diabetes. Results for the two tasks are kept separate. This is
+reproduction and extension work, not an authorship or clinical claim.
 
-The project is configured for a CPU-only Python virtual environment in `.venv`.
-The laptop has 8 logical CPUs, approximately 7 GiB RAM, and Python 3.14.
-Large oversampling experiments should be run one technique at a time to keep
-memory use predictable.
+## Setup
 
-Create or refresh the environment with:
+Use Python and the dependencies listed in `requirements.txt`:
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install --upgrade pip
-.venv/bin/python -m pip install -r requirements.txt
-```
-
-Activate it in a terminal with:
-
-```bash
 source .venv/bin/activate
+python -m pip install -r requirements.txt
 ```
 
-The paper's reported results are research benchmarks, not clinical advice.
+No optional sampler is silently substituted when unavailable. The paper's
+ProWRAS implementation requires an optional dependency that currently fails
+to import in this environment; affected results are labeled unavailable.
 
 ## Run the demo
 
-Install the dependencies from the project virtual environment, then start the
-Streamlit app from the repository root:
+With the saved model artifacts available, launch Streamlit from the repository
+root:
 
 ```bash
-source .venv/bin/activate
 streamlit run app.py
 ```
 
-The demo uses the frozen model, preprocessing, and train-only max-F1 or
-high-recall threshold saved under `models/`. Its fields are limited to the
-training data ranges. The displayed probability score is uncalibrated. For
-educational use only, not a medical diagnosis. Trained on a public dataset.
+Choose **Diabetes risk** or **Heart disease risk**. Each option loads its own
+saved pipeline, including the fitted preprocessing and frozen thresholds. The
+app shows the estimated score, the selected threshold, and the resulting class.
+It prominently states: “For educational use only, not a medical diagnosis.
+Trained on a public dataset.”
 
-## Reference
+## Experiments and checks
 
-Noor, A., Javaid, N., Alrajeh, N., Mansoor, B., Khaqan, A., and Bouk, S. H.
-(2023). "Heart Disease Prediction Using Stacking Model With Balancing
-Techniques and Dimensionality Reduction." *IEEE Access*, 11.
-[DOI: 10.1109/ACCESS.2023.3325681](https://doi.org/10.1109/ACCESS.2023.3325681).
-
-The accompanying [paper PDF](Heart_Disease_Prediction_Using_Stacking_Model_With_Balancing_Techniques_and_Dimensionality_Reduction.pdf)
-is included unchanged under its CC BY-NC-ND 4.0 license.
-
-## Project Phases
-
-The primary target is the `diabetes` label in
-`data/diabetes_prediction_dataset.csv`. Its 100,000 rows and original 91,500 /
-8,500 class counts match the data description in the paper. Do not merge
-`data/cardio_train.csv`: it is a separate cardiovascular dataset with a
-different target. The files named `diabetes_cleaned_all_features.csv` and
-`diabetes_reduced_lda.csv` on the other branch are also excluded; their labels
-were constructed from cardio glucose categories and LDA was fit before a test
-split.
-
-**Phase 1: baseline.** The paper-faithful variant retains all 100,000 source
-rows and uses a seed-42 approximately 80/20 stratified grouped split, with
-identical predictor tuples kept on one side to avoid duplicate leakage. ROS and
-other samplers are applied only to training rows. Separate deduplicated and
-predictor-grouped variants are kept as robustness checks. This grouped split is
-a deliberate leakage-control deviation because the paper does not specify its
-split or duplicate handling.
-
-**Phase 2: PaRSEL+.** Planned improvements are evaluated as ablations against
-the completed Phase 1 baseline. No improvement is claimed until paired
-statistical tests support it. The extension work is not represented as a copy
-or reproduction of the paper.
-
-The committed ROS pair remains an audit artifact: 1,091 exact records overlap
-between its train and test files. It is never used for reported evaluation.
-
-## Run Experiments
-
-Install the pinned environment using the setup commands above. The standard
-entry point is:
+Useful Make targets:
 
 ```bash
-make all
+make status       # inspect workers and append-only result counts
+make baseline     # paper-parameter diabetes baseline
+make experiments  # resume the checkpointed Phase 1 queue
+make test         # project test suite
 ```
 
-`make baseline` runs the paper-parameter PaRSEL + ROS + no-reduction baseline.
-`make experiments` launches the checkpointed Phase 1 priority queue in the background, with
-the paper-faithful variant first, then deduplicated and predictor-grouped
-variants. Completed runs are appended to `results/all_runs.csv`; resume skips
-existing run keys. Monitor progress with `tail -f results/phase1.log` and the
-PID recorded in `results/phase1.pid`. Phase 2 targets will be run only after
-Phase 1 priorities complete.
-
-Priority order: ROS/no reduction (including standalone comparisons and tuned
-stack), ROS+RFE, ROS+LDA, SMOTE+LDA, SMOTE+RFE, ADASYN+LDA, then ProWRAS+LDA/RFE
-if available. The single isolated no-deps `smote-variants` install attempt
-could not import because `metric-learn` is missing; those methods are logged as
-unavailable, with no installation retry. Tests run with `make test`.
-
-The output is stored in `splits/` and `results/`. `results/config.json` records
-seeds, split ratios, preprocessing policy, parameters, and library versions.
-`results/all_runs.csv` is append-only and includes failed/unavailable runs as
-well as metrics and timing. The report and plots are generated by
-`scripts/report_results.py` and saved in `results/`.
-
-## Method Choices and Limits
-
-- The primary split retains exact duplicates from the source but assigns equal
-	predictor tuples to one partition. The deduplicated variant removes 3,854
-	exact duplicate rows; grouped results are reported separately.
-- Missing rows are removed before splitting if present. Continuous outliers
-	are capped at train-fitted 1.5-IQR bounds because the paper does not define
-	its outlier rule. Encoders, scalers, reducers, samplers, and OOF base models
-	are fitted on training data only.
-- PaRSEL's named base learners are Passive Aggressive, Ridge, SGD, and XGBoost.
-	`GradientBoostingClassifier(loss="log_loss")` is the documented LogitBoost-
-	style meta-layer substitute; it is not claimed to be canonical LogitBoost.
-- ROS, ADASYN, SMOTE, and Borderline-SMOTE use imbalanced-learn. ProWRAS,
-	LoRAS, MWMOTE, and RWOS require `smote-variants`; they are marked unavailable
-	if that package or an exact implementation is absent. No substitute is
-	silently reported as the paper's method.
-- Tables 3-11 contain rasterized classifier cells in the included paper PDF.
-	The report compares rounded values stated in the paper's prose and does not
-	invent missing cell values. Differences from paper results are reported, not
-	tuned away.
-
-The original logistic-regression reference remains available with:
+The heart track has explicit commands:
 
 ```bash
-.venv/bin/python -m scripts.logistic_reference
+make heart-split
+make heart-paper
+make heart-final
 ```
 
-This is a separate baseline and is not a PaRSEL reproduction result.
+The source `data/cardio_train.csv` is read-only. The split command creates a
+seed-42 stratified 80/20 variant under `splits/heart_cardio_*`; the paper and
+final commands fit preprocessing and models on training rows only and use
+`results/heart_experiments.csv` as an append-only ledger. Long fits run in
+killable child processes with a 600-second limit. Do not combine heart and
+diabetes result rows or datasets.
 
-## Results Summary
+For development checks:
 
-At the current checkpoint, nine Phase 1 runs have completed on the primary
-paper-faithful variant. The untuned PaRSEL + ROS + no-reduction result is 95.44%
-accuracy, 74.72% precision, 70.06% recall, 72.31% F1, 97.80% specificity,
-83.93% balanced accuracy, 0.9607 ROC-AUC, and 0.6470 PR-AUC. The tuned ROS/no-
-reduction run is separate and is not configuration-comparable to the paper's
-ProWRAS+LDA tuned result. ROS+RFE and ROS+LDA are also checkpointed; the RFE row
-still needs its chosen feature metadata recorded and rerun before relying on
-that ablation.
+```bash
+make test
+.venv/bin/ruff check .
+```
 
-Phase 1 is paused after the ROS+LDA priority. SMOTE/ADASYN priorities and the
-deduplicated/grouped robustness runs remain pending. Current comparisons are in
-`results/comparison_to_paper.md`; PaRSEL+ has not been evaluated yet. Continue
-with `make experiments`; existing completed run keys are skipped, and results are
-not tuned or cherry-picked against the test set.
+## Relation to the base paper
+
+The work is credited to Noor, Javaid, Alrajeh, Mansoor, Khaqan, and Bouk's
+PaRSEL paper. Phase 1 evaluates the paper's named stack and the requested
+balancing and reduction comparisons on the dataset whose reported features
+and class counts match the paper's main tables. We use a documented
+LogitBoost-style gradient-boosting surrogate because the paper does not specify
+a reproducible canonical implementation. This is a reproduction attempt, with
+reported failed and unavailable configurations preserved.
+
+The paper's Table 12 cardiovascular claim is evaluated separately with the
+tracked cardio source. Its 70,000 rows are retained rather than sampled to
+Table 12's approximate 50,000. The available ProWRAS method is marked
+unavailable; the classes in this source are nearly balanced, so resampling is
+skipped as a no-op. Table 12 comparisons are labeled according to their
+configuration and data comparability.
+
+Our extensions include train-only preprocessing, fold-local out-of-fold
+stacking, group-safe splits where duplicate predictors require it, paired
+McNemar and DeLong tests, frozen operating thresholds, calibration analyses,
+SHAP and subgroup summaries, final saved pipelines, and a two-task demo. These
+are project contributions and should not be attributed to the paper.
+
+## Heart Disease Table 12 Extension
+
+This track uses only the tracked, semicolon-separated `data/cardio_train.csv`
+with its original `cardio` target. The source has 70,000 rows and 11 predictors
+after removing the identifier and target, compared with Table 12's approximate
+50,000 rows and 11 features. No rows are sampled down. The classes are already
+nearly balanced, so ROS, SMOTE, and ADASYN are skipped as no-ops; no balancing
+benefit is claimed. ProWRAS is marked unavailable because its package cannot
+be imported in the current environment. The split, audit flags, Table 12
+comparison, and final heart model results are documented in
+[`docs/heart_data_audit.md`](docs/heart_data_audit.md) and
+[`docs/final_report.md`](docs/final_report.md). The cardiovascular extension
+and diabetes reproduction use separate data, splits, model artifacts, and
+result ledgers.
+
+Training-only CV selected the standalone LogitBoost-style surrogate with RFE
+for the heart demo after higher-ranked XGBoost/PaRSEL candidates exceeded the
+600-second fit limit. The saved pipeline uses validation-frozen max-F1 and
+recall-target thresholds. Its one-time held-out test accuracy was 70.53% at
+the default threshold, well below Table 12's reported 98%; the exact
+comparison, remaining metrics, and timeout records are in the report and
+append-only ledger. This is not the full PaRSEL stack or a configuration-
+matched reproduction of ProWRAS + LDA.
+
+The main diabetes results are the **reproduction of the paper's main tables
+(data matches the diabetes dataset)**. They remain separate from the heart
+Table 12 extension. No source text or paper figures are reproduced in this
+repository's report or visualizations.
+
+## Repository map
+
+- `data/`: tracked original diabetes and cardiovascular sources.
+- `scripts/`: experiment runners, model fitting, analysis, and verification.
+- `splits/`: reproducible train/test variants generated from tracked sources.
+- `models/`: serialized final pipelines and model cards.
+- `results/`: append-only experiment CSVs, predictions, and generated results.
+- `docs/`: decisions, audit notes, figures, and the final report.
+- `tests/`: unit, parity, and app-import checks.
+
+## Citation
+
+Noor, A., Javaid, N., Alrajeh, N., Mansoor, B., Khaqan, A., & Bouk, S. H.
+(2023). “Heart Disease Prediction Using Stacking Model With Balancing
+Techniques and Dimensionality Reduction.” *IEEE Access*, 11.
+[https://doi.org/10.1109/ACCESS.2023.3325681](https://doi.org/10.1109/ACCESS.2023.3325681).

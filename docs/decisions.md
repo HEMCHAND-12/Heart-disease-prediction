@@ -1,6 +1,6 @@
 # Reproduction Decisions
 
-Updated: 2026-09-30
+Updated: 2026-10-06
 
 ## Final Model Selection (2026-10-06)
 
@@ -161,3 +161,17 @@ Discriminator: choose max-F1 and recall-constrained thresholds on the same valid
 
 - E2 selected thresholds on a group-safe validation partition from training only and evaluated once on the untouched test. Default 0.5: precision 0.7472, recall 0.7006, F1 0.7231, specificity 0.9780, balanced accuracy 0.8393, [TN, FP, FN, TP] = [17,898, 403, 509, 1,191]. Max-F1 threshold 0.613937: precision 0.7646, recall 0.6876, F1 0.7241, specificity 0.9803, balanced accuracy 0.8340, [17,941, 360, 531, 1,169]. Recall-target threshold 0.081557: precision 0.4649, recall 0.8888, F1 0.6105, specificity 0.9050, balanced accuracy 0.8969, [16,562, 1,739, 189, 1,511].
 - Max-F1 gave no meaningful gain. The recall-target variant is a precision/recall trade-off, with about 4.2 additional false alarms per additional true positive; its validation recall target was not fully preserved on test. ROS-inflated, uncalibrated scores explain why the max-F1 threshold is 0.61 rather than a calibrated probability.
+
+## Heart/Cardio Extension Protocol (2026-10-06)
+
+- Use only tracked `data/cardio_train.csv`, read with `sep=";"`; source SHA-256 is `21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c`, last changed in commit `3e1631ce968eac591aa14b9018066d837c0fc062`. The loose root copy is byte-identical but remains untracked and unused.
+- Keep the heart task separate from the diabetes reproduction variant. The source has 70,000 rows, 11 predictors after dropping `id`, and class counts 35,021/34,979. Preserve all rows; do not sample down to Table 12's approximate 50,000. This differs from the paper's reported size.
+- Create `heart_cardio` using a stratified 80/20 split, seed 42. Save converted splits under `splits/`; source file is read-only. Convert age days to years only in derived splits. Keep invalid-looking BP/height/weight observations, flag them in the audit, and use training-fitted 1.5-IQR caps for numeric inputs.
+- Since class count gaps stay below 1%, skip ROS, SMOTE, and ADASYN as no-ops; claim no balancing benefit. ProWRAS is unavailable because the optional `smote-variants` import is unavailable. Reducers are fit on training data before any sampling. RFE uses 50% of encoded inputs (8 of 16 in this encoder); record selected count.
+- The first exploratory run applied samplers despite the small class gap and wrote 12 rows before the no-op rule was applied. Those rows stay preserved in the append-only heart ledger and are superseded by `balanced_noop_v2` rows; exclude exploratory rows from final comparisons.
+- Final heart-model choice uses training-only cross-validation. Freeze max-F1 and recall-at-least-0.90 thresholds using a validation partition within training, train the selected pipeline once on all heart training rows, and evaluate it once on the untouched 14,000-row test split. Save the source identity in the model card. Do not tune toward Table 12 test values.
+- The highest mean-F1 CV candidate was XGBoost + RFE (0.7243), but its full-training RFE fit exceeded the 600-second limit and the child was killed before saving an artifact. No final-test attempt marker or prediction was written. This failed fit is retained in the append-only ledger; continue in descending CV-F1 order and select the first candidate whose train/validation and full-training fits finish within the same limit.
+- Compare Table 12's reported ProWRAS+LDA values (98% accuracy, 95% F1, 94% precision, 97% recall) descriptively. Use the verdict reproduced / partially reproduced / not reproduced / not comparable based on configuration and data comparability. The cardiovascular experiment is an extension; diabetes results remain the reproduction of the paper's main tables.
+- CV completed for all 18 model/reducer pairs. The top mean F1 values were XGBoost+RFE 0.7243, XGBoost+LDA 0.7230, XGBoost+none 0.7222, PaRSEL+RFE 0.7200, and LogitBoost surrogate+RFE 0.7192; all candidate means and fold SDs are in the report and result CSV.
+- Runtime fallback outcomes: XGBoost+RFE exceeded 600 seconds on its full fit; XGBoost+LDA exceeded the limit on its full fit; XGBoost+none and PaRSEL+RFE exceeded the limit during validation fitting. These failed children were killed and recorded; no test result selected the fallback. The saved final model is the standalone LogitBoost-style surrogate+RFE, the highest CV-F1 candidate whose validation and full-training fits completed within the limit.
+- Frozen thresholds from the train-side validation partition are max-F1 0.369733 (default) and recall-at-least-0.90 0.258559. The one final test evaluation is recorded in `results/heart_experiments.csv`; test recall at the screening threshold was 0.899800, so the validation target was not preserved. The artifact/card are `models/heart_pipeline.joblib` and `models/heart_model_card.json`.
