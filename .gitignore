@@ -8,6 +8,7 @@ data/raw/
 data/processed/
 models/*.joblib
 !models/final_model.joblib
+!models/heart_pipeline.joblib
 reports/figures/
 results/*.log
 results/*.pid
@@ -28,4 +29,5 @@ results/e5_cache/
 results/fa_cache/
 results/pr_curve.png
 splits/*.csv
+!splits/heart_cardio_demo_test_rows.csv
 images/

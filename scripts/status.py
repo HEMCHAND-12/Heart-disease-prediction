@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
 EXTENSION_RESULTS = RESULTS / "extension_results.csv"
 ALL_RUNS = RESULTS / "all_runs.csv"
+HEART_RESULTS = RESULTS / "heart_experiments.csv"
 
 
 def _process_rows() -> list[dict[str, str]]:
@@ -25,7 +26,12 @@ def _process_rows() -> list[dict[str, str]]:
         parts = line.strip().split(None, 3)
         if len(parts) == 4 and any(
             marker in parts[3]
-            for marker in ("scripts.proposed_model", "scripts.run_experiments", "scripts.run_e4")
+            for marker in (
+                "scripts.proposed_model",
+                "scripts.run_experiments",
+                "scripts.run_e4",
+                "scripts.heart_track",
+            )
         ):
             rows.append({"pid": parts[0], "elapsed": parts[1], "cpu": parts[2], "cmd": parts[3]})
     return rows
@@ -61,6 +67,7 @@ def _eta_seconds(rows: list[dict[str, str]]) -> float | None:
 def main() -> None:
     extension_rows = _read_rows(EXTENSION_RESULTS)
     all_rows = _read_rows(ALL_RUNS)
+    heart_rows = _read_rows(HEART_RESULTS)
     processes = _process_rows()
     print("Processes:")
     if processes:
@@ -69,6 +76,8 @@ def main() -> None:
     else:
         print("  none")
     print(f"Rows: extension_results.csv={len(extension_rows)}; all_runs.csv={len(all_rows)}")
+    if heart_rows:
+        print(f"Heart rows: {len(heart_rows)}; duplicate run keys={len(heart_rows) - len({r.get('run_key') for r in heart_rows})}")
     print("Rows by extension/model:")
     counts = Counter((row.get("extension", "phase1"), row.get("model", "unknown")) for row in extension_rows)
     for (extension, model), count in sorted(counts.items()):
