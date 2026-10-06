@@ -1,0 +1,54 @@
+{
+  "method": "SHAP PermutationExplainer on the saved full model pipeline",
+  "test_sample_rows": 500,
+  "sample_seed": 42,
+  "background_rows": 50,
+  "background_source": "paper-faithful training split only",
+  "max_evals_per_row": 17,
+  "explained_output": "uncalibrated positive-class probability score",
+  "dependence_feature": "age",
+  "interaction_color_feature": "blood_glucose_level",
+  "shap_feature_names": [
+    "age",
+    "hypertension",
+    "heart_disease",
+    "bmi",
+    "HbA1c_level",
+    "blood_glucose_level",
+    "gender_code",
+    "smoking_history_code"
+  ],
+  "categorical_feature_encoding": {
+    "gender_code": [
+      "Female",
+      "Male",
+      "Other"
+    ],
+    "smoking_history_code": [
+      "No Info",
+      "current",
+      "ever",
+      "former",
+      "never",
+      "not current"
+    ]
+  },
+  "subgroup_source": "saved one-time final-model test predictions; no test-set refit or threshold selection",
+  "subgroup_thresholds": {
+    "max_f1": 0.5864952594197529,
+    "recall_at_least_0.90": 0.10890595368473201
+  },
+  "age_bands": [
+    "under_40",
+    "40_to_59",
+    "60_plus"
+  ],
+  "shap_version": "0.52.0",
+  "files": [
+    "docs/figures/e7_shap_summary.png",
+    "docs/figures/e7_shap_waterfall.png",
+    "docs/figures/e7_shap_dependence_age.png",
+    "results/e7_shap_test_sample.csv",
+    "results/e7_subgroup_metrics.csv"
+  ]
+}
