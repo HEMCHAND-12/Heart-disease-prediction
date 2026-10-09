@@ -37,10 +37,24 @@ streamlit run app.py
 ```
 
 Choose **Diabetes risk** or **Heart disease risk**. Each option loads its own
-saved pipeline, including the fitted preprocessing and frozen thresholds. The
-app shows the estimated score, the selected threshold, and the resulting class.
-It prominently states: “For educational use only, not a medical diagnosis.
-Trained on a public dataset.”
+saved pipeline, including the fitted preprocessing and frozen thresholds. Both
+screens show the model score, selected threshold, and predicted class; scores
+are not described as calibrated probabilities.
+
+The diabetes screen uses the training dataset's gender and smoking-history
+labels, with Yes/No controls for hypertension and heart disease. Its help text
+notes that “Other” gender is rare in the training data. The heart screen uses
+readable labels for gender, cholesterol, glucose, smoking, alcohol, and
+physical activity. Gender's Woman/Man numeric mapping is an inference from the
+dataset codes because the source does not document their meaning. Before
+scoring, it warns and blocks prediction unless height is 100–250 cm, weight is
+20–300 kg, systolic pressure is 60–250 mmHg, diastolic pressure is 30–150 mmHg,
+and diastolic pressure is lower than systolic. It does not silently adjust
+entered values.
+
+The notice “For educational use only, not a medical diagnosis. Trained on a
+public dataset.” remains visible on both screens. See
+[`docs/demo_script.md`](docs/demo_script.md) for the walkthrough.
 
 ## Experiments and checks
 

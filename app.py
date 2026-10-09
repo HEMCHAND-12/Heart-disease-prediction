@@ -15,15 +15,79 @@ HEART_MODEL_PATH = ROOT / "models" / "heart_pipeline.joblib"
 HEART_CARD_PATH = ROOT / "models" / "heart_model_card.json"
 NOTICE = "For educational use only, not a medical diagnosis. Trained on a public dataset."
 DEFAULT_THRESHOLD = "max_f1"
+HEART_GENDER_LABEL_TO_CODE = {"Woman": 1, "Man": 2}
+ORDINAL_LABEL_TO_CODE = {
+    "Normal": 1,
+    "Above normal": 2,
+    "Well above normal": 3,
+}
+BINARY_LABEL_TO_CODE = {"No": 0, "Yes": 1}
+HEART_PLAUSIBLE_RANGES = {
+    "height": (100.0, 250.0, "Height must be between 100 and 250 cm."),
+    "weight": (20.0, 300.0, "Weight must be between 20 and 300 kg."),
+    "ap_hi": (60.0, 250.0, "Systolic blood pressure must be between 60 and 250 mmHg."),
+    "ap_lo": (30.0, 150.0, "Diastolic blood pressure must be between 30 and 150 mmHg."),
+}
+
+
+def _encode_labels(values: dict[str, Any], mappings: dict[str, dict[str, int]]) -> dict[str, Any]:
+    encoded = dict(values)
+    for feature, mapping in mappings.items():
+        value = encoded.get(feature)
+        if isinstance(value, str) and value in mapping:
+            encoded[feature] = mapping[value]
+    return encoded
+
+
+def encode_diabetes_inputs(values: dict[str, Any]) -> dict[str, Any]:
+    """Map visible Yes/No controls to the original diabetes 0/1 inputs."""
+    return _encode_labels(
+        values,
+        {"hypertension": BINARY_LABEL_TO_CODE, "heart_disease": BINARY_LABEL_TO_CODE},
+    )
+
+
+def encode_heart_inputs(values: dict[str, Any]) -> dict[str, Any]:
+    """Map visible heart labels to the dataset's original categorical codes."""
+    return _encode_labels(
+        values,
+        {
+            "gender": HEART_GENDER_LABEL_TO_CODE,
+            "cholesterol": ORDINAL_LABEL_TO_CODE,
+            "gluc": ORDINAL_LABEL_TO_CODE,
+            "smoke": BINARY_LABEL_TO_CODE,
+            "alco": BINARY_LABEL_TO_CODE,
+            "active": BINARY_LABEL_TO_CODE,
+        },
+    )
+
+
+def validate_heart_inputs(values: dict[str, Any]) -> list[str]:
+    """Return transparent plausibility warnings; never alter the supplied values."""
+    warnings: list[str] = []
+    numeric: dict[str, float] = {}
+    for feature, (minimum, maximum, message) in HEART_PLAUSIBLE_RANGES.items():
+        try:
+            value = float(values[feature])
+        except (KeyError, TypeError, ValueError):
+            warnings.append(f"{feature} must be a number.")
+            continue
+        numeric[feature] = value
+        if not minimum <= value <= maximum:
+            warnings.append(message)
+    if "ap_hi" in numeric and "ap_lo" in numeric and numeric["ap_lo"] >= numeric["ap_hi"]:
+        warnings.append("Diastolic blood pressure must be lower than systolic blood pressure.")
+    return warnings
 
 
 def score_input(
     pipeline: Any, values: dict[str, Any], threshold_name: str = DEFAULT_THRESHOLD
 ) -> dict[str, Any]:
-    """Send raw values to the saved pipeline and apply its frozen threshold."""
+    """Map visible diabetes labels, score the row, and apply its frozen threshold."""
     from scripts.run_experiments import FEATURES
 
-    row = pd.DataFrame([{feature: values[feature] for feature in FEATURES}], columns=FEATURES)
+    model_values = encode_diabetes_inputs(values)
+    row = pd.DataFrame([{feature: model_values[feature] for feature in FEATURES}], columns=FEATURES)
     probability = float(pipeline.predict_proba(row)[0, 1])
     estimator = pipeline.named_steps["parsel"]
     if threshold_name not in estimator.thresholds_:
@@ -40,10 +104,11 @@ def score_input(
 def score_heart_input(
     pipeline: Any, values: dict[str, Any], threshold_name: str = DEFAULT_THRESHOLD
 ) -> dict[str, Any]:
-    """Pass raw heart inputs through the fitted heart pipeline without re-encoding."""
+    """Map visible heart labels to training codes and apply a frozen threshold."""
     from scripts.heart_track import FEATURES
 
-    row = pd.DataFrame([{feature: values[feature] for feature in FEATURES}], columns=FEATURES)
+    model_values = encode_heart_inputs(values)
+    row = pd.DataFrame([{feature: model_values[feature] for feature in FEATURES}], columns=FEATURES)
     probability = float(pipeline.predict_proba(row)[0, 1])
     if threshold_name not in pipeline.thresholds_:
         raise ValueError(f"Unknown threshold option: {threshold_name}")
@@ -68,7 +133,9 @@ def _main() -> None:
     model_path = HEART_MODEL_PATH if heart else MODEL_PATH
     card_path = HEART_CARD_PATH if heart else CARD_PATH
     if not model_path.is_file() or not card_path.is_file():
-        st.error(f"The saved {choice_model.lower()} model is unavailable. Complete its training step first.")
+        st.error(
+            f"The saved {choice_model.lower()} model is unavailable. Complete its training step first."
+        )
         return
     pipeline = joblib.load(model_path)
     card = json.loads(card_path.read_text(encoding="utf-8"))
@@ -82,19 +149,24 @@ def _main() -> None:
     st.subheader("Enter the eight model inputs")
     left, right = st.columns(2)
     with left:
-        gender = st.selectbox("Gender", categories["gender"])
+        gender = st.selectbox(
+            "Gender",
+            categories["gender"],
+            help="The 'Other' category is rare in the training data.",
+        )
         age = st.number_input(
             "Age",
             min_value=float(ranges["age"][0]),
             max_value=float(ranges["age"][1]),
             value=float(min(max(45, ranges["age"][0]), ranges["age"][1])),
             step=1.0,
+            help="Age in years.",
         )
         hypertension = st.selectbox(
-            "Hypertension", [0, 1], format_func=lambda value: "Yes" if value else "No"
+            "Hypertension", ["No", "Yes"], help="Select the reported hypertension status."
         )
         heart_disease = st.selectbox(
-            "Heart disease", [0, 1], format_func=lambda value: "Yes" if value else "No"
+            "Heart disease", ["No", "Yes"], help="Select the reported heart disease status."
         )
     with right:
         smoking_history = st.selectbox("Smoking history", categories["smoking_history"])
@@ -104,6 +176,7 @@ def _main() -> None:
             max_value=float(ranges["bmi"][1]),
             value=float(min(max(27, ranges["bmi"][0]), ranges["bmi"][1])),
             step=0.1,
+            help="BMI in kg/m².",
         )
         hba1c = st.number_input(
             "HbA1c level",
@@ -111,6 +184,7 @@ def _main() -> None:
             max_value=float(ranges["HbA1c_level"][1]),
             value=float(min(max(5.5, ranges["HbA1c_level"][0]), ranges["HbA1c_level"][1])),
             step=0.1,
+            help="HbA1c level in the dataset's recorded units.",
         )
         glucose = st.number_input(
             "Blood glucose level",
@@ -120,6 +194,7 @@ def _main() -> None:
                 min(max(120, ranges["blood_glucose_level"][0]), ranges["blood_glucose_level"][1])
             ),
             step=1.0,
+            help="Blood glucose in the dataset's recorded units.",
         )
 
     choice = st.radio(
@@ -152,39 +227,91 @@ def _main() -> None:
 
 
 def _render_heart(st: Any, pipeline: Any, card: dict[str, Any]) -> None:
-    categories = card["training_input_categories"]
     ranges = card["training_input_ranges"]
     st.subheader("Enter the eleven cardiovascular inputs")
     left, middle, right = st.columns(3)
     with left:
-        gender = st.selectbox("Gender", categories["gender"])
-        age = st.number_input("Age (years)", min_value=float(ranges["age"][0]), max_value=float(ranges["age"][1]), value=50.0, step=1.0)
-        height = st.number_input("Height (cm)", min_value=float(ranges["height"][0]), max_value=float(ranges["height"][1]), value=165.0, step=1.0)
-        weight = st.number_input("Weight (kg)", min_value=float(ranges["weight"][0]), max_value=float(ranges["weight"][1]), value=70.0, step=0.5)
+        gender = st.selectbox(
+            "Gender",
+            list(HEART_GENDER_LABEL_TO_CODE),
+            help="Woman/1 and Man/2 are inferred from the dataset's numeric codes; its source does not document this mapping.",
+        )
+        age = st.number_input(
+            "Age",
+            min_value=float(ranges["age"][0]),
+            max_value=float(ranges["age"][1]),
+            value=50.0,
+            step=1.0,
+            help="Age in years.",
+        )
+        height = st.number_input(
+            "Height",
+            value=165.0,
+            step=1.0,
+            help="Centimeters (cm). Plausibility check: 100–250 cm.",
+        )
+        weight = st.number_input(
+            "Weight",
+            value=70.0,
+            step=0.5,
+            help="Kilograms (kg). Plausibility check: 20–300 kg.",
+        )
     with middle:
-        ap_hi = st.number_input("Systolic blood pressure", min_value=float(ranges["ap_hi"][0]), max_value=float(ranges["ap_hi"][1]), value=120.0, step=1.0)
-        ap_lo = st.number_input("Diastolic blood pressure", min_value=float(ranges["ap_lo"][0]), max_value=float(ranges["ap_lo"][1]), value=80.0, step=1.0)
-        cholesterol = st.selectbox("Cholesterol", categories["cholesterol"])
-        glucose = st.selectbox("Glucose", categories["gluc"])
+        ap_hi = st.number_input(
+            "Systolic blood pressure",
+            value=120.0,
+            step=1.0,
+            help="Millimeters of mercury (mmHg). Plausibility check: 60–250 mmHg.",
+        )
+        ap_lo = st.number_input(
+            "Diastolic blood pressure",
+            value=80.0,
+            step=1.0,
+            help="Millimeters of mercury (mmHg). Plausibility check: 30–150 mmHg and below systolic pressure.",
+        )
+        ordinal_labels = list(ORDINAL_LABEL_TO_CODE)
+        cholesterol = st.selectbox("Cholesterol", ordinal_labels)
+        glucose = st.selectbox("Glucose", ordinal_labels)
     with right:
-        smoking = st.selectbox("Smoking", categories["smoke"], format_func=lambda value: "Yes" if value else "No")
-        alcohol = st.selectbox("Alcohol use", categories["alco"], format_func=lambda value: "Yes" if value else "No")
-        active = st.selectbox("Physically active", categories["active"], format_func=lambda value: "Yes" if value else "No")
+        smoking = st.selectbox("Smoking", list(BINARY_LABEL_TO_CODE))
+        alcohol = st.selectbox("Alcohol use", list(BINARY_LABEL_TO_CODE))
+        active = st.selectbox("Physical activity", list(BINARY_LABEL_TO_CODE))
     choice = st.radio(
-        "Decision threshold", options=[DEFAULT_THRESHOLD, "recall_at_least_0.90"],
-        format_func=lambda value: "Default: validation max-F1" if value == DEFAULT_THRESHOLD else "Screening: validation recall ≥ 0.90",
+        "Decision threshold",
+        options=[DEFAULT_THRESHOLD, "recall_at_least_0.90"],
+        format_func=lambda value: (
+            "Default: validation max-F1"
+            if value == DEFAULT_THRESHOLD
+            else "Screening: validation recall ≥ 0.90"
+        ),
         horizontal=True,
     )
     st.caption(f"Frozen threshold: {pipeline.thresholds_[choice]:.6f}")
+    values = {
+        "age": age,
+        "gender": gender,
+        "height": height,
+        "weight": weight,
+        "ap_hi": ap_hi,
+        "ap_lo": ap_lo,
+        "cholesterol": cholesterol,
+        "gluc": glucose,
+        "smoke": smoking,
+        "alco": alcohol,
+        "active": active,
+    }
+    validation_warnings = validate_heart_inputs(values)
+    for warning in validation_warnings:
+        st.warning(warning)
     if st.button("Estimate", type="primary"):
-        values = {"age": age, "gender": gender, "height": height, "weight": weight,
-            "ap_hi": ap_hi, "ap_lo": ap_lo, "cholesterol": cholesterol, "gluc": glucose,
-            "smoke": smoking, "alco": alcohol, "active": active}
+        if validation_warnings:
+            st.error("Prediction blocked. Correct the highlighted input values first.")
+            return
         result = score_heart_input(pipeline, values, choice)
         st.metric("Estimated heart-disease risk probability", f"{result['probability']:.1%}")
         st.write(f"Chosen threshold: **{result['threshold']:.6f}**")
         st.write(f"Predicted class: **{result['predicted_class']}**")
-        st.caption("The probability score is not a clinical assessment.")
+        st.caption("The model score is uncalibrated and is not a clinical assessment.")
 
 
 # Streamlit's script runner executes the file as __main__; ordinary imports stay lightweight.
