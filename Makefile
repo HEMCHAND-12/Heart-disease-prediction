@@ -1,6 +1,6 @@
 PYTHON ?= .venv/bin/python
 
-.PHONY: all baseline experiments report status test heart-split heart-paper heart-final
+.PHONY: all baseline experiments report status test heart-split heart-paper heart-final paper-protocol
 
 all: baseline experiments
 
@@ -28,3 +28,6 @@ heart-paper:
 
 heart-final:
 	$(PYTHON) -m scripts.heart_track final
+
+paper-protocol:
+	$(PYTHON) -m scripts.paper_protocol_replication both

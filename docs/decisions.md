@@ -2,6 +2,63 @@
 
 Updated: 2026-10-06
 
+## Isolated paper-protocol replication (2026-10-09)
+
+This is a separate, deliberately leaky replication path in
+`scripts/paper_protocol_replication.py`; its ledger is
+`results/paper_protocol_replication.csv`. These rows are not inputs to the
+final model, threshold selection, model artifacts, or demo. The ordinary
+leakage checks and train-only main-result path remain in force.
+
+The three diabetes protocol variants (seeds 42, 0, 1, 2) are defined as:
+
+- `paper_random_split` (A): plain stratified random 80/20 row split, no
+  duplicate removal or grouping; preprocessing/reduction fits on training rows.
+- `paper_reduce_first` (B): for an actual reducer, full-data preprocessing and
+  that reducer fit before a predictor-grouped approximately 80/20 split. The
+  no-reduction cell has no reducer to leak and keeps preprocessing train-fitted.
+  This controls identical predictor overlap while exposing the reduce-first
+  ordering. `reducer_scope` is the assigned protocol label in the CSV; for the
+  no-reduction cell, that field can say `full_data_leaky` for B/C even though
+  there is no reducer and preprocessing remains train-fitted.
+- `paper_random_reduce_first` (C): for an actual reducer, full-data
+  preprocessing and reduction fit before the plain stratified random 80/20 row
+  split. The no-reduction cell keeps preprocessing train-fitted. This combines
+  reduction leakage with duplicate overlap across partitions.
+
+All three run no reduction, RFE, LDA, or Factor Analysis, and ROS, SMOTE, or
+ADASYN on training rows only. RFE selects half of the encoded inputs because
+the base paper does not publish a reproducible feature count. LDA uses one
+component; FA uses at most four. Models are the Table 2-parameter PaRSEL stack
+and PAC, Ridge, SGD, XGBoost, and the project's documented LogitBoost-style
+surrogate. PaRSEL keeps its training-only OOF meta layer and resamples only
+the OOF training fold; the intentionally leaked object is the upstream
+preprocessor/reducer in B and C. Standalone weighted F1 is recorded alongside
+binary F1 to make averaging differences visible. Every configuration fit,
+including reducer fits, runs in a killable child with a 600-second wall limit;
+the parent process alone appends to the new CSV.
+
+The observed predictor-overlap counts from the deterministic split plan are
+1,185 / 1,225 / 1,177 / 1,196 diabetes test rows for random seeds 42 / 0 / 1 /
+2, respectively; grouped B has zero by construction. Heart random A/C has 5
+overlapping predictor rows and grouped B has zero. The heart cleaning rule
+leaves 68,622 rows. As in the established heart analysis, all three samplers
+are no-ops when the training class-count gap is at most 1%; therefore the heart
+comparison cannot show a balancing benefit.
+
+For the heart track, use seed 42 and the same A/B/C definitions and grid. The
+extra `paper_style_cleaning` row family removes duplicate predictor/label
+records (ignoring the source ID), then filters rows outside height 100–250 cm,
+weight 20–300 kg, systolic pressure 60–250 mmHg, diastolic pressure 30–150
+mmHg, or with diastolic pressure not below systolic. This cleaning is applied
+before the split and is only a paper-size sensitivity experiment; it does not
+replace or alter the tracked source or leakage-free heart results.
+
+`logitboost` and `smote-variants` are not installed in the main environment.
+No package installation is authorized in this run. The optional true
+LogitBoost and specialized sampler attempts are therefore skipped; no
+surrogate or alternate sampler is presented under those names.
+
 ## Final Model Selection (2026-10-06)
 
 Selection uses cross-validation and training-derived evidence only. The untouched

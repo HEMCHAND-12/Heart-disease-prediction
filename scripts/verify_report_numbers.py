@@ -21,6 +21,7 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
+from scripts.paper_protocol_report import render_section
 from scripts.proposed_model import _delong_pvalue, _mcnemar_pvalue
 from scripts.run_experiments import RESULTS, TARGET
 
@@ -428,6 +429,25 @@ def verify() -> list[str]:
             f"{values['brier_score']:.6f} | {confusion} |"
         )
         require(line, f"Heart final report row {row.run_key}")
+
+    # The intentionally leaky paper-protocol section is regenerated from its
+    # separate append-only ledger and exact baseline rows; the main result files
+    # and final model artifacts are not consulted for selection.
+    paper_path = RESULTS / "paper_protocol_replication.csv"
+    if paper_path.exists():
+        try:
+            generated = render_section()
+            if generated not in report:
+                mismatches.append("Paper-protocol report section differs from the result-ledger rendering")
+            paper = pd.read_csv(paper_path)
+            if paper.run_key.duplicated().any():
+                mismatches.append("Paper-protocol result CSV contains duplicate run keys")
+            if len(paper) != 1152:
+                mismatches.append(f"Paper-protocol result rows={len(paper)}, expected 1152")
+        except (ValueError, KeyError, FileNotFoundError) as error:
+            mismatches.append(f"Paper-protocol report verification could not complete: {error}")
+    else:
+        mismatches.append("Paper-protocol result CSV is missing")
 
     print(f"Recomputed and checked {checks} report values from results/*.csv.")
     if mismatches:

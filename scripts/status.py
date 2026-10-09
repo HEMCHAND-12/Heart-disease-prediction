@@ -12,6 +12,7 @@ RESULTS = ROOT / "results"
 EXTENSION_RESULTS = RESULTS / "extension_results.csv"
 ALL_RUNS = RESULTS / "all_runs.csv"
 HEART_RESULTS = RESULTS / "heart_experiments.csv"
+PAPER_PROTOCOL_RESULTS = RESULTS / "paper_protocol_replication.csv"
 
 
 def _process_rows() -> list[dict[str, str]]:
@@ -31,6 +32,7 @@ def _process_rows() -> list[dict[str, str]]:
                 "scripts.run_experiments",
                 "scripts.run_e4",
                 "scripts.heart_track",
+                "scripts.paper_protocol_replication",
             )
         ):
             rows.append({"pid": parts[0], "elapsed": parts[1], "cpu": parts[2], "cmd": parts[3]})
@@ -68,6 +70,7 @@ def main() -> None:
     extension_rows = _read_rows(EXTENSION_RESULTS)
     all_rows = _read_rows(ALL_RUNS)
     heart_rows = _read_rows(HEART_RESULTS)
+    paper_rows = _read_rows(PAPER_PROTOCOL_RESULTS)
     processes = _process_rows()
     print("Processes:")
     if processes:
@@ -78,6 +81,8 @@ def main() -> None:
     print(f"Rows: extension_results.csv={len(extension_rows)}; all_runs.csv={len(all_rows)}")
     if heart_rows:
         print(f"Heart rows: {len(heart_rows)}; duplicate run keys={len(heart_rows) - len({r.get('run_key') for r in heart_rows})}")
+    if paper_rows:
+        print(f"Paper-protocol rows: {len(paper_rows)}; duplicate run keys={len(paper_rows) - len({r.get('run_key') for r in paper_rows})}")
     print("Rows by extension/model:")
     counts = Counter((row.get("extension", "phase1"), row.get("model", "unknown")) for row in extension_rows)
     for (extension, model), count in sorted(counts.items()):
