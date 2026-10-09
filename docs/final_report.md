@@ -16,7 +16,76 @@ meta-learner. Its test-set operating points and the cardiovascular comparison
 are reported separately. This is an educational research project, not a
 clinical decision system.
 
-**Project status (2026-10-06):** diabetes Phase 1, E1, E2, E4, E5, E6, E7, final-model selection, and diabetes demo are complete. The separate heart-disease track is being added using only the tracked cardiovascular source; E3 and E8 remain future work. The paper grid is only partially covered; all failed, unavailable, and non-comparable results are labeled.
+**Project status (2026-10-09):** the diabetes reproduction and extensions E1, E2, E4, E5, E6, and E7, both final models, and the two-track demo are complete. The heart-disease Table 12 extension uses only the tracked cardiovascular source. E3 and E8 remain future work. Failed, unavailable, and non-comparable results are identified.
+
+## Executive Summary
+
+This project evaluates the PaRSEL method described by Noor et al. and extends
+the study with leakage controls, model comparisons, frozen thresholds, and a
+separate cardiovascular experiment. The paper's main-table features and class
+counts match the diabetes prediction dataset; the paper itself does not use
+the word “diabetes.” Accordingly, those experiments are labeled the
+**reproduction of the paper's main tables (data matches the diabetes dataset)**.
+
+The diabetes Phase 1 baseline reached 95.44% accuracy and 72.31% F1 on the
+fixed imbalanced test set. The final SMOTE + PaRSEL stack reached 96.95%
+accuracy and 78.64% F1 at its train-validation max-F1 threshold, with 66.18%
+recall. The validation-selected screening threshold reached 87.06% test recall
+and 91.93% specificity. E1–E7 results are reported with CV intervals, paired
+tests, calibration results, SHAP and subgroup summaries where available.
+
+The separate 70,000-row heart dataset produced 70.53% accuracy for the final
+surrogate + RFE model at max-F1. The screening threshold reached 89.98% test
+recall but only 40.55% specificity. The result is well below Table 12's
+reported 98% accuracy; its ProWRAS + LDA setup was unavailable and the source
+has a different row count. The final heart estimator is a standalone
+LogitBoost-style surrogate, not the PaRSEL stack. Candidate timeouts and the
+fallback selection are recorded rather than hidden.
+
+All thresholds and preprocessing were selected or fitted on training-side
+data. Each final model was evaluated once on its untouched test set. These
+results are educational research, not a clinical decision system.
+
+## Contents
+
+- [Introduction and gaps](#introduction-and-gaps-in-the-base-paper)
+- [Methodology](#methodology)
+- [Baseline reproduction and Phase 1](#baseline-reproduction-vs-paper)
+- [PaRSEL+ extensions](#statistical-significance)
+- [Final diabetes model](#final-diabetes-model-and-frozen-thresholds)
+- [E7 explainability and subgroups](#e7-shap-and-subgroup-metrics)
+- [Heart-disease extension](#heart-disease-extension-table-12-evaluation)
+- [Limitations and future work](#limitations)
+- [References](#references)
+
+## Headline Results Across Both Tracks
+
+The paper column reports the paper's rounded values. Diabetes baseline is the
+paper-parameter PaRSEL + ROS + no-reduction row; diabetes final is the saved
+SMOTE + PaRSEL model at max-F1. Heart baseline is the closest available
+PaRSEL + LDA row with samplers skipped as no-ops; heart final is the saved
+surrogate + RFE model at max-F1. The heart baseline and final configurations
+do not reproduce Table 12's ProWRAS + LDA setup.
+
+**Table 1. Headline reported and measured performance for the diabetes and heart tracks.**
+
+| Track and metric | Paper report | Our baseline | Final model | Comparability |
+|---|---:|---:|---:|---|
+| Diabetes — accuracy | about 97% | 95.44% | 96.95% | Not directly comparable: split and pipeline differ |
+| Diabetes — precision | above 90% (often about 99%) | 74.72% | 96.90% | Not directly comparable: split and pipeline differ |
+| Diabetes — recall | about 67–70% | 70.06% | 66.18% | Not directly comparable: split and pipeline differ |
+| Diabetes — F1 | about 80% | 72.31% | 78.64% | Not directly comparable: split and pipeline differ |
+| Heart — accuracy | 98% | 71.52% | 70.53% | Not comparable: ProWRAS is unavailable; source size differs |
+| Heart — precision | 94% | 72.57% | 67.08% | Not comparable: ProWRAS is unavailable; source size differs |
+| Heart — recall | 97% | 69.14% | 80.57% | Not comparable: ProWRAS is unavailable; source size differs |
+| Heart — F1 | 95% | 70.81% | 73.21% | Not comparable: ProWRAS is unavailable; source size differs |
+
+**Comparability:** the diabetes data matches the paper's primary data
+description, but the split, preprocessing, and surrogate implementation
+differ. The heart Table 12 ProWRAS + LDA cell is **not comparable** because
+ProWRAS is unavailable and the tracked source has 70,000 rather than
+approximately 50,000 rows. All values above are measured report/ledger values
+or the paper's stated rounded claims; no missing metric is estimated.
 
 ## Introduction and Gaps in the Base Paper
 
@@ -78,8 +147,10 @@ balanced accuracy, ROC-AUC, PR-AUC, and confusion counts.
 
 The primary held-out run uses the same 20,001 test rows for all Phase 1 configurations. At the default 0.5 decision threshold, the first untuned PaRSEL + ROS + no-reduction run obtained:
 
+**Table 2. Diabetes Phase 1 baseline and final-model comparison against rounded paper claims.**
+
 | Metric | Paper's reported claim | Phase 1 baseline | Final diabetes model | Assessment |
-|---|---:|---:|---:|---:|---|
+|---|---:|---:|---:|---|
 | Accuracy | about 97% | 95.44% | 96.95% | Not reproduced exactly; configurations differ |
 | F1 | about 80% | 72.31% | 78.64% | Partial numerical agreement; configurations differ |
 | Precision | above 90% (often about 99%) | 74.72% | 96.90% | Partial numerical agreement; configurations differ |
@@ -110,6 +181,8 @@ each seed, then summarized across seeds; the intervals are 95% t-based CIs. The
 held-out test set was not used for CV fitting or model selection and was used
 separately for the paired McNemar and DeLong tests.
 
+**Table 3. E1 cross-validated performance means and 95% confidence intervals.**
+
 | Model | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC |
 |---|---|---|---|---|---|---|
 | PaRSEL | 0.9672 +/- 0.0008 [0.9652, 0.9693] | 0.8935 +/- 0.0067 [0.8768, 0.9103] | 0.6981 +/- 0.0041 [0.6881, 0.7082] | 0.7836 +/- 0.0052 [0.7707, 0.7965] | 0.9741 +/- 0.0004 [0.9730, 0.9752] | 0.8480 +/- 0.0012 [0.8450, 0.8509] |
@@ -120,6 +193,8 @@ separately for the paired McNemar and DeLong tests.
 | Logistic regression | 0.8851 +/- 0.0004 [0.8846, 0.8857] | 0.4171 +/- 0.0009 [0.4160, 0.4183] | 0.8834 +/- 0.0009 [0.8822, 0.8845] | 0.5667 +/- 0.0007 [0.5658, 0.5676] | 0.9619 +/- 0.0001 [0.9618, 0.9620] | 0.8113 +/- 0.0001 [0.8111, 0.8114] |
 
 Held-out paired comparisons against PaRSEL:
+
+**Table 4. E1 paired held-out comparisons against the PaRSEL baseline.**
 
 | Alternative | McNemar p | DeLong p | Verdict |
 |---|---:|---:|---|
@@ -150,11 +225,15 @@ results and are the primary E4 evidence. The held-out comparison uses one
 fixed untouched test split, exactly the same ROS/no-reduction PaRSEL baseline
 run used in E1.
 
+**Table 5. E4 cross-validated meta-learner performance means and 95% confidence intervals.**
+
 | Meta-learner | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC |
 |---|---|---|---|---|---|---|
 | LogitBoost-style | 0.9718 +/- 0.0002 [0.9712, 0.9723] | 0.9641 +/- 0.0028 [0.9570, 0.9712] | 0.6935 +/- 0.0023 [0.6877, 0.6993] | 0.8067 +/- 0.0017 [0.8025, 0.8110] | 0.9813 +/- 0.0004 [0.9802, 0.9824] | 0.8931 +/- 0.0033 [0.8849, 0.9012] |
 | Logistic regression | 0.9665 +/- 0.0001 [0.9662, 0.9669] | 0.8442 +/- 0.0010 [0.8417, 0.8467] | 0.7437 +/- 0.0006 [0.7422, 0.7451] | 0.7908 +/- 0.0007 [0.7889, 0.7926] | 0.9775 +/- 0.0001 [0.9773, 0.9776] | 0.8799 +/- 0.0002 [0.8795, 0.8803] |
 | Weighted average | 0.9548 +/- 0.0001 [0.9545, 0.9551] | 0.7391 +/- 0.0019 [0.7345, 0.7437] | 0.7240 +/- 0.0018 [0.7195, 0.7285] | 0.7314 +/- 0.0002 [0.7310, 0.7319] | 0.9665 +/- 0.0000 [0.9664, 0.9666] | 0.8254 +/- 0.0000 [0.8253, 0.8255] |
+
+**Table 6. E4 paired held-out meta-learner comparisons.**
 
 | Meta-learner | McNemar p | DeLong p | Verdict vs. PaRSEL baseline |
 |---|---:|---:|---|
@@ -174,6 +253,8 @@ fold only. Three seeds and five folds were used per configuration; intervals
 are 95% t-based CIs across seed-level metric means. Paired tests use the same
 single untouched test split and Phase 1 PaRSEL baseline predictions.
 
+**Table 7. E5 cross-validated imbalance-strategy performance means and 95% confidence intervals.**
+
 | Strategy / meta-learner | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC |
 |---|---|---|---|---|---|---|
 | Class weight / LogitBoost-style | 0.9719 +/- 0.0002 [0.9714, 0.9725] | 0.9653 +/- 0.0016 [0.9613, 0.9694] | 0.6948 +/- 0.0028 [0.6879, 0.7016] | 0.8080 +/- 0.0018 [0.8036, 0.8124] | 0.9812 +/- 0.0001 [0.9809, 0.9816] | 0.8950 +/- 0.0010 [0.8925, 0.8975] |
@@ -182,6 +263,8 @@ single untouched test split and Phase 1 PaRSEL baseline predictions.
 | ROS / Logistic regression | 0.9665 +/- 0.0001 [0.9662, 0.9669] | 0.8442 +/- 0.0010 [0.8417, 0.8467] | 0.7437 +/- 0.0006 [0.7422, 0.7451] | 0.7908 +/- 0.0007 [0.7889, 0.7926] | 0.9775 +/- 0.0001 [0.9773, 0.9776] | 0.8799 +/- 0.0002 [0.8795, 0.8803] |
 | SMOTE / LogitBoost-style | 0.9729 +/- 0.0001 [0.9727, 0.9731] | 0.9881 +/- 0.0014 [0.9846, 0.9917] | 0.6895 +/- 0.0021 [0.6842, 0.6948] | 0.8122 +/- 0.0010 [0.8097, 0.8147] | 0.9790 +/- 0.0001 [0.9787, 0.9793] | 0.8892 +/- 0.0009 [0.8871, 0.8913] |
 | SMOTE / Logistic regression | 0.9702 +/- 0.0003 [0.9694, 0.9710] | 0.9227 +/- 0.0038 [0.9134, 0.9321] | 0.7088 +/- 0.0006 [0.7074, 0.7102] | 0.8017 +/- 0.0017 [0.7974, 0.8060] | 0.9754 +/- 0.0001 [0.9751, 0.9757] | 0.8770 +/- 0.0002 [0.8765, 0.8774] |
+
+**Table 8. E5 paired held-out comparisons by strategy and meta-learner.**
 
 | Strategy / meta-learner | Test precision | Test recall | Test F1 | McNemar p | DeLong p | Verdict vs. baseline |
 |---|---:|---:|---:|---|
@@ -203,6 +286,8 @@ E2 selected thresholds on a group-safe validation partition cut from the
 training split only. The selected thresholds were then frozen and evaluated
 once on the untouched 20,001-row test set. The default row below was recomputed
 from the cached test scores without refitting.
+
+**Table 9. E2 frozen threshold operating points on the held-out diabetes test set.**
 
 | Operating point | Frozen threshold | Precision | Recall | F1 | Specificity | Balanced accuracy | Confusion matrix [TN, FP, FN, TP] |
 |---|---:|---:|---:|---:|---:|---:|---|
@@ -227,6 +312,8 @@ Primary Phase 1 runs use the paper-faithful 79,999/20,001 split, train-only
 preprocessing and balancing, seed 42, and the paper-parameter PaRSEL surrogate.
 The table reports key rows needed to assess the paper's rounded claims.
 
+**Table 10. Phase 1 sampler and reducer results compared with the paper.**
+
 | Configuration | Paper accuracy / precision / recall / F1 | Ours accuracy / precision / recall / F1 | Verdict |
 |---|---|---|---|
 | ROS, no reduction | 97% / about 99% / about 67-70% / about 80% | 95.44% / 74.72% / 70.06% / 72.31% | Not reproduced; split and preprocessing differ |
@@ -243,6 +330,8 @@ uses an actual training row to establish the transformed input shape.
 
 Corrected RFE v3 held-out paired checks compare the PaRSEL stack with its
 standalone LogitBoost-style surrogate on the same test rows:
+
+**Table 11. Paired stack-versus-surrogate tests for corrected RFE runs.**
 
 | Sampler | Selected features | McNemar p | DeLong p | Interpretation |
 |---|---|---:|---:|---|
@@ -270,6 +359,8 @@ is claimed for that cell.
 
 The 49 failed rows break down by recorded cause as follows:
 
+**Table 12. Phase 1 failed rows grouped by recorded cause.**
+
 | Failure cause | Rows | Handling |
 |---|---:|---|
 | RFE empty-validation bug (`shape=(0, 6)`) | 18 | Preserved as failed; corrected reruns use v3 keys |
@@ -283,6 +374,8 @@ there is no PaRSEL conclusion for that configuration. The bounded follow-up
 fits the five standalone models only (PAC, Ridge, SGD, XGBoost, and the
 LogitBoost-style surrogate), on explicitly scaled features, with ROS and 2, 4,
 and 6 FA components. Accuracy by model and component count is:
+
+**Table 13. Standalone Factor Analysis results by component count.**
 
 | Standalone model | 2 components | 4 components | 6 components |
 |---|---:|---:|---:|
@@ -303,6 +396,8 @@ previous ROS+FA PaRSEL stack timed out. Test scores and predictions are in
 E6 used E2's training-derived validation scores to fit Platt (sigmoid) and
 isotonic calibrators, then evaluated once on the fixed held-out test scores.
 Thresholds were reselected on validation scores after calibration.
+
+**Table 14. E6 held-out calibration metrics and threshold comparisons.**
 
 | Calibration | Test Brier score | Max-F1 threshold / F1 | Recall-target threshold / recall / precision | Verdict vs. E2 |
 |---|---:|---|---|---|
@@ -335,6 +430,8 @@ to max-F1 because it is the F1-selected operating point; the screening point
 is an explicit high-recall alternative. Both thresholds were set before the
 untouched test evaluation. Scores are uncalibrated.
 
+**Table 15. Final diabetes model held-out metrics at both frozen thresholds.**
+
 | Operating point | Threshold | Accuracy | Precision | Recall | F1 | Specificity | Balanced accuracy | ROC-AUC | PR-AUC | Brier | Confusion [TN, FP, FN, TP] |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | Final max-F1 (default) | 0.586495 | 0.969452 | 0.968992 | 0.661765 | 0.786438 | 0.998033 | 0.829899 | 0.970952 | 0.856374 | 0.025486 | [18,265, 36, 575, 1,125] |
@@ -345,6 +442,8 @@ the screening threshold. Compared with the Phase 1 baseline, the final model
 has higher precision and F1 at max-F1 but lower recall and balanced accuracy;
 the paired tests detect a difference, so the evidence is a metric trade-off,
 not categorical superiority.
+
+**Table 16. Paired comparison of the final diabetes model with the baseline thresholds.**
 
 | Test operating point | Threshold | Precision | Recall | F1 | McNemar p vs final max-F1 | DeLong p vs final max-F1 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -363,6 +462,14 @@ through the fitted encoder and the SHAP wrapper was checked against the saved
 pipeline's predictions. Summary, waterfall, and age-dependence plots are in
 `docs/figures/`. Subgroup metrics below are descriptive calculations from the
 same one-time test prediction file, not new model fits or threshold selection.
+
+![Figure 1. E7 SHAP summary plot from the 500-row held-out sample.](figures/e7_shap_summary.png)
+
+![Figure 2. E7 SHAP waterfall explanation for one held-out example.](figures/e7_shap_waterfall.png)
+
+![Figure 3. E7 SHAP dependence plot for age.](figures/e7_shap_dependence_age.png)
+
+**Table 17. E7 subgroup metrics by gender and age band at both operating thresholds.**
 
 | Threshold | Group | n / positives / negatives | Precision | Recall | F1 | False-positive rate |
 |---|---|---:|---:|---:|---:|---:|
@@ -430,6 +537,8 @@ Tables below show one row per model and reducer. Confusion matrices use
 
 #### No reduction
 
+**Table 18. Heart-track paper-style results without dimensionality reduction.**
+
 | Model | Accuracy | Precision | Recall | F1 | Specificity | Balanced accuracy | ROC-AUC | PR-AUC | Brier | Confusion |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | LogitBoost-style surrogate | 0.7266 | 0.7458 | 0.6870 | 0.7152 | 0.7661 | 0.7265 | 0.7908 | 0.7746 | 0.1857 | [5,366, 1,638, 2,190, 4,806] |
@@ -440,6 +549,8 @@ Tables below show one row per model and reducer. Confusion matrices use
 | XGBoost | 0.7301 | 0.7544 | 0.6820 | 0.7164 | 0.7783 | 0.7301 | 0.7974 | 0.7834 | 0.1825 | [5,451, 1,553, 2,225, 4,771] |
 
 #### LDA reduction
+
+**Table 19. Heart-track paper-style results with LDA reduction.**
 
 | Model | Accuracy | Precision | Recall | F1 | Specificity | Balanced accuracy | ROC-AUC | PR-AUC | Brier | Confusion |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -454,6 +565,8 @@ Tables below show one row per model and reducer. Confusion matrices use
 
 RFE kept 8 of 16 encoded inputs in every fitted RFE run.
 
+**Table 20. Heart-track paper-style results with RFE reduction.**
+
 | Model | Accuracy | Precision | Recall | F1 | Specificity | Balanced accuracy | ROC-AUC | PR-AUC | Brier | Confusion |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | LogitBoost-style surrogate | 0.7255 | 0.7439 | 0.6874 | 0.7145 | 0.7636 | 0.7255 | 0.7878 | 0.7679 | 0.1867 | [5,348, 1,656, 2,187, 4,809] |
@@ -465,8 +578,10 @@ RFE kept 8 of 16 encoded inputs in every fitted RFE run.
 
 #### Table 12 comparison
 
+**Table 21. Heart Table 12 values and closest measured comparisons.**
+
 | Configuration | Accuracy | Precision | Recall | F1 | Verdict |
-|---|---:|---:|---:|---:|---|
+|---|---:|---:|---:|---|
 | Noor et al. Table 12: ProWRAS + LDA | 98% | 94% | 97% | 95% | Not comparable: ProWRAS is unavailable here, and the source contains 70,000 rather than approximately 50,000 rows. |
 | Closest available: PaRSEL + LDA, samplers skipped as no-ops | 71.52% | 72.57% | 69.14% | 70.81% | Not reproduced numerically; this is not the ProWRAS configuration. |
 | Final selected surrogate + RFE, max-F1 threshold | 70.53% | 67.08% | 80.57% | 73.21% | Not a configuration-matched comparison. |
@@ -482,6 +597,8 @@ CSV ledger.
 Final model selection compared 18 train-only CV candidates using stratified
 3-fold CV inside the training split; the selection score was mean F1 at score threshold 0.5. The
 CV ranking is:
+
+**Table 22. Training-only CV ranking used to select the final heart model.**
 
 | Model | Reducer | Mean CV F1 | Fold SD |
 |---|---|---:|---:|
@@ -518,6 +635,8 @@ training only. The app defaults to max-F1 because it maximizes validation F1;
 the screening choice uses the highest threshold achieving at least 0.90
 validation recall.
 
+**Table 23. Final heart model held-out metrics at both frozen thresholds.**
+
 | Operating point | Threshold | Accuracy | Precision | Recall | F1 | Specificity | Balanced accuracy | ROC-AUC | PR-AUC | Brier | Confusion [TN, FP, FN, TP] |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | Final max-F1 (default) | 0.369733 | 0.705286 | 0.670752 | 0.805746 | 0.732078 | 0.604940 | 0.705343 | 0.787826 | 0.767932 | 0.186716 | [4,237, 2,767, 1,359, 5,637] |
@@ -543,6 +662,8 @@ pipeline; its predictions and both threshold rows are stored in
 - The specialized sampler wheel could not import without `metric-learn`; those comparisons are unavailable under the no-retry rule.
 - The paper's title/target mismatch, omission of the term “diabetes,” inconsistent recall values, and incompletely specified split and runtime protocol limit numerical comparability.
 - The cardiovascular source has 70,000 rows compared with Table 12's approximate 50,000; ProWRAS is unavailable. This makes a direct reproduction verdict for the Table 12 configuration inappropriate even when selected metrics are numerically close.
+- The highest mean-F1 heart CV candidate, XGBoost + RFE (0.7243), exceeded the 600-second full-training fit limit. XGBoost + LDA also timed out during full training; XGBoost without reduction and PaRSEL + RFE timed out during validation fitting. The saved surrogate + RFE is the highest-CV candidate whose required fits completed within the limit, not the unconstrained top-ranked candidate.
+- The validation-selected screening points trade specificity for recall. Diabetes screening specificity is 91.93%; heart screening specificity is 40.55%. In particular, the heart screening setting flags many negative cases, so its 89.98% test recall should not be presented without its confusion matrix and specificity.
 - The dataset is observational and its source/population/labeling process may introduce subgroup and geographic biases. It is not a clinical dataset for diagnosis.
 
 ## Threats to Validity
@@ -572,6 +693,9 @@ Remaining planned work: E3 additional base learners and drop-one ablations, and 
 - **Paper-grid coverage:** partial. Failed and unavailable cells remain explicit; no percentage estimate is inferred from the prioritized subset.
 - **Against the paper:** the main-data baseline falls short on accuracy, precision, and F1 while recall is close. RFE retained all eight diabetes predictors. The required FA verdict is **partially reproduced: SGD at 2 components only**. One-component LDA does not reproduce the reported strong result in this train-only pipeline. PaRSEL's boosted meta-learner is not consistently better than logistic regression, and paired tests show no significant error difference but higher surrogate ROC-AUC for the RFE comparisons. Configuration and split differences mean these are reproduction comparisons, not proof that the paper's implementation is wrong.
 
-## Citation
+## References
 
-Noor, A., Javaid, N., Alrajeh, N., Mansoor, B., Khaqan, A., & Bouk, S. H. (2023). *Heart Disease Prediction Using Stacking Model With Balancing Techniques and Dimensionality Reduction*. IEEE Access, 11. [https://doi.org/10.1109/ACCESS.2023.3325681](https://doi.org/10.1109/ACCESS.2023.3325681)
+1. A. Noor, N. Javaid, N. Alrajeh, B. Mansoor, A. Khaqan, and S. H. Bouk,
+   “Heart Disease Prediction Using Stacking Model With Balancing Techniques
+   and Dimensionality Reduction,” *IEEE Access*, vol. 11, 2023,
+   doi: [10.1109/ACCESS.2023.3325681](https://doi.org/10.1109/ACCESS.2023.3325681).

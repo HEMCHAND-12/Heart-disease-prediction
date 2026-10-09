@@ -77,6 +77,8 @@ make test
 
 ## Relation to the base paper
 
+### Follows the paper
+
 The work is credited to Noor, Javaid, Alrajeh, Mansoor, Khaqan, and Bouk's
 PaRSEL paper. Phase 1 evaluates the paper's named stack and the requested
 balancing and reduction comparisons on the dataset whose reported features
@@ -92,11 +94,29 @@ unavailable; the classes in this source are nearly balanced, so resampling is
 skipped as a no-op. Table 12 comparisons are labeled according to their
 configuration and data comparability.
 
+The main diabetes results are the **reproduction of the paper's main tables
+(data matches the diabetes dataset)**. The paper's main-table feature set and
+class counts match the diabetes source, even though the paper's title says
+heart disease; the word “diabetes” never appears in the paper.
+
+### Our contributions
+
 Our extensions include train-only preprocessing, fold-local out-of-fold
 stacking, group-safe splits where duplicate predictors require it, paired
 McNemar and DeLong tests, frozen operating thresholds, calibration analyses,
 SHAP and subgroup summaries, final saved pipelines, and a two-task demo. These
 are project contributions and should not be attributed to the paper.
+
+## Limitations
+
+The paper omits details needed for exact replication, and the additive
+logistic gradient-boosting meta-learner is a documented surrogate. The
+specialized ProWRAS implementation was unavailable. The heart source has
+70,000 rows rather than Table 12's approximate 50,000, and its final screening
+threshold has low specificity (40.55% on the held-out test set). The diabetes
+screening threshold also lowers specificity to 91.93%. Heart-model CV
+timeouts required a documented fallback candidate. The datasets are
+observational, and neither demo is for clinical use.
 
 ## Heart Disease Table 12 Extension
 
@@ -121,11 +141,6 @@ the default threshold, well below Table 12's reported 98%; the exact
 comparison, remaining metrics, and timeout records are in the report and
 append-only ledger. This is not the full PaRSEL stack or a configuration-
 matched reproduction of ProWRAS + LDA.
-
-The main diabetes results are the **reproduction of the paper's main tables
-(data matches the diabetes dataset)**. They remain separate from the heart
-Table 12 extension. No source text or paper figures are reproduced in this
-repository's report or visualizations.
 
 ## Repository map
 
