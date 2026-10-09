@@ -68,6 +68,21 @@ final commands fit preprocessing and models on training rows only and use
 killable child processes with a 600-second limit. Do not combine heart and
 diabetes result rows or datasets.
 
+## Fresh checkout and generated files
+
+The original diabetes and cardiovascular sources under `data/`, both final
+model pipelines under `models/`, their model cards, and the saved demo parity
+rows are tracked. A clean checkout therefore has the data and artifacts
+needed to run the demo, tests, and report-number verifier without loose files
+from the project root.
+
+The heart split files `splits/heart_cardio_train.csv` and
+`splits/heart_cardio_test.csv` are generated and gitignored. Recreate them from
+the tracked cardiovascular source with `make heart-split`. Other ignored logs,
+caches, and virtual-environment files are runtime outputs, not inputs required
+to reproduce the committed results. Root-level loose copies of the datasets
+are not used; use the tracked files under `data/`.
+
 For development checks:
 
 ```bash

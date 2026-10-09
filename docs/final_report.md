@@ -657,9 +657,10 @@ pipeline; its predictions and both threshold rows are stored in
 
 - The source contains 3,854 exact duplicate rows and repeated predictor combinations with conflicting labels. The primary variant retains all rows but groups identical predictors to prevent train/test contamination; deduplicated and predictor-grouped results remain separate.
 - The positive class is approximately 8.5% of the primary test set. Accuracy can be misleading; PR-AUC, recall, precision, specificity, balanced accuracy, and confusion counts are reported alongside it.
+- The primary Phase 1 baseline is a single seed-42 split and therefore does not measure between-seed variability. E1 adds repeated-seed CV for its listed model comparisons, but it does not turn every Phase 1 grid result into a multi-seed estimate.
 - The group-safe primary split and 1.5-IQR train-fitted winsorization are leakage controls but are not specified by Noor et al.
 - The LogitBoost-style additive logistic boosting model is a substitute, not canonical LogitBoost.
-- The specialized sampler wheel could not import without `metric-learn`; those comparisons are unavailable under the no-retry rule.
+- The specialized sampler wheel could not import without `metric-learn`; ProWRAS, LoRAS, MWMOTE, and RWOS sampler comparisons are unavailable under the no-retry rule.
 - The paper's title/target mismatch, omission of the term “diabetes,” inconsistent recall values, and incompletely specified split and runtime protocol limit numerical comparability.
 - The cardiovascular source has 70,000 rows compared with Table 12's approximate 50,000; ProWRAS is unavailable. This makes a direct reproduction verdict for the Table 12 configuration inappropriate even when selected metrics are numerically close.
 - The highest mean-F1 heart CV candidate, XGBoost + RFE (0.7243), exceeded the 600-second full-training fit limit. XGBoost + LDA also timed out during full training; XGBoost without reduction and PaRSEL + RFE timed out during validation fitting. The saved surrogate + RFE is the highest-CV candidate whose required fits completed within the limit, not the unconstrained top-ranked candidate.
