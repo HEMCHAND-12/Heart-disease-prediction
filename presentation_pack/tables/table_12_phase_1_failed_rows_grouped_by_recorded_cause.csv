@@ -1,0 +1,4 @@
+Failure cause,Rows,Handling
+"RFE empty-validation bug (`shape=(0, 6)`)",18,Preserved as failed; corrected reruns use v3 keys
+Specialized sampler unavailable (`smote-variants` import failure),30,Marked unavailable; no substitute used
+Interrupted Factor Analysis PaRSEL stack,1,Timed out without checkpoint; no result inferred
