@@ -430,6 +430,46 @@ def verify() -> list[str]:
         )
         require(line, f"Heart final report row {row.run_key}")
 
+    # clean_v1 has a separate append-only ledger and a group-safe split. These
+    # report cells are checked against the earliest completed deterministic row.
+    clean_path = RESULTS / "heart_clean_v1.csv"
+    clean_rules_path = RESULTS / "cleaning_rules_v1.json"
+    clean_split_path = ROOT / "splits" / "heart_clean_v1_group_split.csv"
+    if not (clean_path.exists() and clean_rules_path.exists() and clean_split_path.exists()):
+        mismatches.append("clean_v1 artefacts are incomplete")
+    else:
+        clean = pd.read_csv(clean_path)
+        clean_hash = hashlib.sha256(clean_rules_path.read_bytes()).hexdigest()
+        require(f"SHA-256 is `{clean_hash}`", "clean_v1 rules hash")
+        duplicate_clean_keys = int(clean.run_key.duplicated().sum())
+        if duplicate_clean_keys:
+            mismatches.append(f"clean_v1 ledger has {duplicate_clean_keys} duplicate run-key rows")
+        split = pd.read_csv(clean_split_path)
+        clean_features = [
+            "age", "gender", "height", "weight", "ap_hi", "ap_lo", "cholesterol",
+            "gluc", "smoke", "alco", "active",
+        ]
+        raw_train = cardio.iloc[split.partition.eq("train").to_numpy()]
+        raw_test = cardio.iloc[split.partition.eq("test").to_numpy()]
+        overlap = set(map(tuple, raw_train[clean_features].itertuples(index=False, name=None))) & set(
+            map(tuple, raw_test[clean_features].itertuples(index=False, name=None))
+        )
+        if overlap:
+            mismatches.append(f"clean_v1 group split has {len(overlap)} shared predictor combinations")
+        require("zero shared predictor combinations", "clean_v1 group-safe split statement")
+        clean_rows = clean[
+            clean.record_type.eq("test_evaluation") & clean.status.eq("ok")
+        ].sort_values("timestamp_utc")
+        canonical = clean_rows.drop_duplicates(
+            ["dataset_version", "model", "reducer", "threshold_name"], keep="first"
+        )
+        for row in canonical.itertuples():
+            cell = " / ".join(
+                f"{float(getattr(row, metric)):.4f}"
+                for metric in ("accuracy", "precision", "recall", "f1", "specificity", "roc_auc", "pr_auc", "brier_score")
+            )
+            require(cell, f"clean_v1 metrics {row.run_key}")
+
     # The intentionally leaky paper-protocol section is regenerated from its
     # separate append-only ledger and exact baseline rows; the main result files
     # and final model artifacts are not consulted for selection.

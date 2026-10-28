@@ -653,6 +653,65 @@ pipeline; its predictions and both threshold rows are stored in
 `results/heart_model_test_predictions.csv` and
 `results/heart_experiments.csv`.
 
+### Effect of data cleaning
+
+`clean_v1` is a separate, pre-registered cleaning comparison, not a reproduction
+of Table 12. Its fixed rules are in `docs/cleaning_rules_v1.md` and their JSON
+SHA-256 is `bafc8c1d87cd18f4b9d12e6c28d88239513f61b1df2273eb1649efaacbd091d1`.
+The constants drop missing values, exact 12-column duplicates excluding `id`,
+out-of-range systolic/diastolic pressure, non-positive pulse-pressure ordering,
+out-of-range height/weight, and BMI outside 12--60. No percentile trimming is
+part of this version.
+
+| Rule | Removed in order | Removed alone | Rows remaining |
+|---|---:|---:|---:|
+| R1 missing values | 0 | 0 | 70,000 |
+| R2 exact duplicates | 24 | 24 | 69,976 |
+| R3 `ap_hi` 70--250 | 229 | 229 | 69,747 |
+| R4 `ap_lo` 40--150 | 1,017 | 1,034 | 68,730 |
+| R5 `ap_hi > ap_lo` | 88 | 1,236 | 68,642 |
+| R6 height 120--220 | 50 | 53 | 68,592 |
+| R7 weight 30--200 | 6 | 7 | 68,586 |
+| R8 BMI 12--60 | 25 | 74 | 68,561 |
+
+The final cleaned frame has 68,561 rows: 34,641 negative (50.53%) and 33,920
+positive (49.47%). This is far from 50,000 rows.
+
+Rows sharing all eleven predictor values were assigned as a group by a
+seed-42, five-fold `StratifiedGroupKFold` split, taking one fold as test.
+The raw partition is 55,999 train / 14,001 test; the cleaned subset is 54,820
+train / 13,741 test. The saved `clean_v1` assignment has zero shared predictor
+combinations between train and test. `raw_raw` trains and tests on raw rows. `clean_clean`
+trains and tests only on rows surviving R1--R8. `clean_rawtest` trains on the
+cleaned training subset but tests on every raw row in the same held-out
+predictor groups as `clean_clean`, including removed rows in those groups.
+Cleaning test rows therefore changes what the test set measures: B and C
+answer different questions.
+
+The table uses the earliest completed deterministic row for each logical
+configuration and operating point in `results/heart_clean_v1.csv`. Values in
+each cell are accuracy / precision / recall / F1 / specificity / ROC-AUC /
+PR-AUC / Brier. Thresholds were selected only on a group-safe training-side
+validation partition and then frozen.
+
+| Configuration and frozen point | A raw_raw | B clean_clean | C clean_rawtest |
+|---|---|---|---|
+| Surrogate + RFE, max-F1 | 0.6964 / 0.6523 / 0.8401 / 0.7344 / 0.5529 / 0.7954 / 0.7808 / 0.1834 | 0.7064 / 0.6678 / 0.8107 / 0.7323 / 0.6039 / 0.7932 / 0.7780 / 0.1845 | 0.7075 / 0.6713 / 0.8126 / 0.7352 / 0.6026 / 0.7937 / 0.7790 / 0.1842 |
+| Surrogate + RFE, recall >= 0.90 | 0.6513 / 0.5997 / 0.9089 / 0.7226 / 0.3940 / 0.7954 / 0.7808 / 0.1834 | 0.6564 / 0.6028 / 0.8990 / 0.7217 / 0.4182 / 0.7932 / 0.7780 / 0.1845 | 0.6586 / 0.6069 / 0.8994 / 0.7247 / 0.4181 / 0.7937 / 0.7790 / 0.1842 |
+| XGBoost, max-F1 | 0.7157 / 0.6800 / 0.8143 / 0.7411 / 0.6173 / 0.8020 / 0.7911 / 0.1804 | 0.7163 / 0.6809 / 0.8044 / 0.7375 / 0.6297 / 0.8009 / 0.7898 / 0.1810 | 0.7174 / 0.6843 / 0.8066 / 0.7405 / 0.6284 / 0.8018 / 0.7927 / 0.1806 |
+| XGBoost, recall >= 0.90 | 0.6612 / 0.6086 / 0.9017 / 0.7267 / 0.4210 / 0.8020 / 0.7911 / 0.1804 | 0.6644 / 0.6095 / 0.8979 / 0.7261 / 0.4349 / 0.8009 / 0.7898 / 0.1810 | 0.6667 / 0.6136 / 0.8989 / 0.7294 / 0.4347 / 0.8018 / 0.7927 / 0.1806 |
+| PaRSEL + LDA, max-F1 | 0.5929 / 0.5542 / 0.9464 / 0.6991 / 0.2398 / 0.7764 / 0.7619 / 0.1920 | 0.6736 / 0.6230 / 0.8646 / 0.7242 / 0.4860 / 0.7800 / 0.7581 / 0.1912 | 0.6750 / 0.6268 / 0.8642 / 0.7266 / 0.4861 / 0.7799 / 0.7609 / 0.1912 |
+| PaRSEL + LDA, recall >= 0.90 | 0.5583 / 0.5318 / 0.9714 / 0.6873 / 0.1458 / 0.7764 / 0.7619 / 0.1920 | 0.6010 / 0.5574 / 0.9462 / 0.7015 / 0.2620 / 0.7800 / 0.7581 / 0.1912 | 0.6037 / 0.5615 / 0.9443 / 0.7043 / 0.2637 / 0.7799 / 0.7609 / 0.1912 |
+| PaRSEL + RFE, max-F1 | 0.6981 / 0.6566 / 0.8296 / 0.7331 / 0.5667 / 0.7910 / 0.7740 / 0.1853 | 0.7156 / 0.6813 / 0.8006 / 0.7361 / 0.6321 / 0.7947 / 0.7744 / 0.1835 | 0.7164 / 0.6846 / 0.8022 / 0.7387 / 0.6308 / 0.7951 / 0.7764 / 0.1833 |
+| PaRSEL + RFE, recall >= 0.90 | 0.6497 / 0.5983 / 0.9104 / 0.7220 / 0.3894 / 0.7910 / 0.7740 / 0.1853 | 0.6475 / 0.5944 / 0.9088 / 0.7187 / 0.3908 / 0.7947 / 0.7744 / 0.1835 | 0.6497 / 0.5983 / 0.9094 / 0.7218 / 0.3903 / 0.7951 / 0.7764 / 0.1833 |
+
+The evaluation launcher was interrupted while terminal sessions were being
+monitored, which produced duplicate append-only submissions for several
+identical run keys and repeated test scoring. Those duplicate rows are kept
+for audit and are not used to choose any setting; they are a protocol failure
+for the affected reruns. The primary rows above are the earliest completed
+rows, and the duplicate-key anomaly is recorded in the ledger audit.
+
 ## Limitations
 
 - The source contains 3,854 exact duplicate rows and repeated predictor combinations with conflicting labels. The primary variant retains all rows but groups identical predictors to prevent train/test contamination; deduplicated and predictor-grouped results remain separate.
