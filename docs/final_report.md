@@ -55,6 +55,7 @@ results are educational research, not a clinical decision system.
 - [Final diabetes model](#final-diabetes-model-and-frozen-thresholds)
 - [E7 explainability and subgroups](#e7-shap-and-subgroup-metrics)
 - [Heart-disease extension](#heart-disease-extension-table-12-evaluation)
+- [Paper-protocol replication](#paper-protocol-replication)
 - [Limitations and future work](#limitations)
 - [References](#references)
 
@@ -711,6 +712,10 @@ identical run keys and repeated test scoring. Those duplicate rows are kept
 for audit and are not used to choose any setting; they are a protocol failure
 for the affected reruns. The primary rows above are the earliest completed
 rows, and the duplicate-key anomaly is recorded in the ledger audit.
+
+<!-- PAPER-PROTOCOL-REPLICATION:START -->
+<!-- Generated from results/paper_protocol_replication.csv after the full grid completes. -->
+<!-- PAPER-PROTOCOL-REPLICATION:END -->
 
 ## Limitations
 
