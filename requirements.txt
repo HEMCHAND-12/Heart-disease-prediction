@@ -6,6 +6,7 @@ scikit-learn==1.9.1
 imbalanced-learn==0.14.2
 xgboost==2.1.4
 smote-variants==1.0.1
+metric-learn==0.7.0
 matplotlib==3.11.2
 seaborn==0.13.2
 shap==0.52.0
