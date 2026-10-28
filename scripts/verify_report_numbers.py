@@ -456,7 +456,7 @@ def verify() -> list[str]:
         )
         if overlap:
             mismatches.append(f"clean_v1 group split has {len(overlap)} shared predictor combinations")
-        require("zero shared predictor combinations", "clean_v1 group-safe split statement")
+        require("zero shared predictor\ncombinations", "clean_v1 group-safe split statement")
         clean_rows = clean[
             clean.record_type.eq("test_evaluation") & clean.status.eq("ok")
         ].sort_values("timestamp_utc")
