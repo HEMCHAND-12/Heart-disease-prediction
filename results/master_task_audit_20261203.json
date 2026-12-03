@@ -43,10 +43,10 @@
     "unresolved_attempts": []
   },
   "heart_clean_v2": {
-    "rows": 19,
+    "rows": 22,
     "statuses": {
-      "started": 8,
-      "ok": 10,
+      "started": 9,
+      "ok": 12,
       "interrupted": 1
     },
     "timeout_rows": 0,
@@ -54,17 +54,19 @@
     "unresolved_attempts": [
       "HEART:CLEAN:raw_raw:PaRSEL:RFE:attempt:clean_v2",
       "HEART:CLEAN:raw_raw:PaRSEL:RFE:attempt:clean_v2_recovery_20261203",
-      "HEART:CLEAN:clean_clean:PaRSEL:LDA:attempt:clean_v2"
+      "HEART:CLEAN:clean_clean:PaRSEL:RFE:attempt:clean_v2"
     ]
   },
   "paper_protocol_replication": {
-    "rows": 60,
+    "rows": 65,
     "statuses": {
-      "ok": 60
+      "ok": 65
     },
     "timeout_rows": 0,
     "duplicate_run_keys": 0,
     "unresolved_attempts": []
   },
-  "paper_protocol_unresolved_markers": []
+  "paper_protocol_unresolved_markers": [
+    "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:none:LogitBoost_surrogate:v2"
+  ]
 }
