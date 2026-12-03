@@ -1,0 +1,864 @@
+{
+  "source_sha256": {
+    "heart_clean_v2": "3b77eaf638de2951bfee5dae5efa5436283f01dfb068e45b36017d96c8595587",
+    "paper_protocol_replication": "e8ddc0d9e970ef7288c26be2dd1c0aad8ca4245ccef9d7779bd5bfe3be33ce78"
+  },
+  "groups": [
+    {
+      "ledger": "heart_clean_v2",
+      "track": "heart",
+      "model": "LogitBoost_surrogate",
+      "reducer": "RFE",
+      "n": 3,
+      "minimum_seconds": 142.88847982400011,
+      "median_seconds": 222.65620152000008,
+      "maximum_seconds": 233.3742985130002,
+      "rows": [
+        {
+          "run_key": "HEART:CLEAN:raw_raw:LogitBoost_surrogate:RFE:max_f1:clean_v2",
+          "fit_seconds": 233.3742985130002
+        },
+        {
+          "run_key": "HEART:CLEAN:clean_clean:LogitBoost_surrogate:RFE:max_f1:clean_v2",
+          "fit_seconds": 222.65620152000008
+        },
+        {
+          "run_key": "HEART:CLEAN:clean_rawtest:LogitBoost_surrogate:RFE:max_f1:clean_v2",
+          "fit_seconds": 142.88847982400011
+        }
+      ]
+    },
+    {
+      "ledger": "heart_clean_v2",
+      "track": "heart",
+      "model": "PaRSEL",
+      "reducer": "LDA",
+      "n": 3,
+      "minimum_seconds": 80.98741356000005,
+      "median_seconds": 109.35992310199981,
+      "maximum_seconds": 167.51915978199997,
+      "rows": [
+        {
+          "run_key": "HEART:CLEAN:raw_raw:PaRSEL:LDA:max_f1:clean_v2",
+          "fit_seconds": 109.35992310199981
+        },
+        {
+          "run_key": "HEART:CLEAN:clean_clean:PaRSEL:LDA:max_f1:clean_v2",
+          "fit_seconds": 167.51915978199997
+        },
+        {
+          "run_key": "HEART:CLEAN:clean_rawtest:PaRSEL:LDA:max_f1:clean_v2",
+          "fit_seconds": 80.98741356000005
+        }
+      ]
+    },
+    {
+      "ledger": "heart_clean_v2",
+      "track": "heart",
+      "model": "PaRSEL",
+      "reducer": "RFE",
+      "n": 3,
+      "minimum_seconds": 698.284560692,
+      "median_seconds": 731.000115416,
+      "maximum_seconds": 851.8016404409999,
+      "rows": [
+        {
+          "run_key": "HEART:CLEAN:raw_raw:PaRSEL:RFE:max_f1:clean_v2_recovery_20261203",
+          "fit_seconds": 851.8016404409999
+        },
+        {
+          "run_key": "HEART:CLEAN:clean_clean:PaRSEL:RFE:max_f1:clean_v2",
+          "fit_seconds": 698.284560692
+        },
+        {
+          "run_key": "HEART:CLEAN:clean_rawtest:PaRSEL:RFE:max_f1:clean_v2",
+          "fit_seconds": 731.000115416
+        }
+      ]
+    },
+    {
+      "ledger": "heart_clean_v2",
+      "track": "heart",
+      "model": "XGBoost",
+      "reducer": "none",
+      "n": 3,
+      "minimum_seconds": 0.8998159259999738,
+      "median_seconds": 0.9252122409998265,
+      "maximum_seconds": 1.1870907819998138,
+      "rows": [
+        {
+          "run_key": "HEART:CLEAN:raw_raw:XGBoost:none:max_f1:clean_v2",
+          "fit_seconds": 0.9252122409998265
+        },
+        {
+          "run_key": "HEART:CLEAN:clean_clean:XGBoost:none:max_f1:clean_v2",
+          "fit_seconds": 0.8998159259999738
+        },
+        {
+          "run_key": "HEART:CLEAN:clean_rawtest:XGBoost:none:max_f1:clean_v2",
+          "fit_seconds": 1.1870907819998138
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "LogitBoost_surrogate",
+      "reducer": "LDA",
+      "n": 6,
+      "minimum_seconds": 44.47967767699993,
+      "median_seconds": 48.88737691400024,
+      "maximum_seconds": 65.0808907669998,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:LDA:LogitBoost_surrogate:v1",
+          "fit_seconds": 65.0808907669998
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ROS:LDA:LogitBoost_surrogate:v1",
+          "fit_seconds": 62.712868173999595
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ADASYN:LDA:LogitBoost_surrogate:v1",
+          "fit_seconds": 50.906971449000594
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:LDA:LogitBoost_surrogate:v2",
+          "fit_seconds": 46.86778237899989
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ROS:LDA:LogitBoost_surrogate:v2",
+          "fit_seconds": 44.47967767699993
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ADASYN:LDA:LogitBoost_surrogate:v2",
+          "fit_seconds": 45.593578628999694
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "LogitBoost_surrogate",
+      "reducer": "RFE",
+      "n": 6,
+      "minimum_seconds": 75.8483304690003,
+      "median_seconds": 103.1239254510001,
+      "maximum_seconds": 154.4587954589997,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:RFE:LogitBoost_surrogate:v1",
+          "fit_seconds": 154.4587954589997
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ROS:RFE:LogitBoost_surrogate:v1",
+          "fit_seconds": 99.79848713000047
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ADASYN:RFE:LogitBoost_surrogate:v1",
+          "fit_seconds": 106.44936377199974
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:RFE:LogitBoost_surrogate:v2",
+          "fit_seconds": 151.2441932900001
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ROS:RFE:LogitBoost_surrogate:v2",
+          "fit_seconds": 75.8483304690003
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ADASYN:RFE:LogitBoost_surrogate:v2",
+          "fit_seconds": 95.4415020839997
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "LogitBoost_surrogate",
+      "reducer": "none",
+      "n": 6,
+      "minimum_seconds": 84.41421952899987,
+      "median_seconds": 111.11660692149997,
+      "maximum_seconds": 150.095148655,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:none:LogitBoost_surrogate:v1",
+          "fit_seconds": 121.85168393799995
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ROS:none:LogitBoost_surrogate:v1",
+          "fit_seconds": 85.81900588799999
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ADASYN:none:LogitBoost_surrogate:v1",
+          "fit_seconds": 116.14691042300001
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:none:LogitBoost_surrogate:v2",
+          "fit_seconds": 150.095148655
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ROS:none:LogitBoost_surrogate:v2",
+          "fit_seconds": 84.41421952899987
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ADASYN:none:LogitBoost_surrogate:v2",
+          "fit_seconds": 106.08630341999992
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "PAC",
+      "reducer": "FA",
+      "n": 2,
+      "minimum_seconds": 96.13121942699945,
+      "median_seconds": 105.28821040649973,
+      "maximum_seconds": 114.44520138600001,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:FA:PAC:v1",
+          "fit_seconds": 96.13121942699945
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:FA:PAC:v2",
+          "fit_seconds": 114.44520138600001
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "PAC",
+      "reducer": "LDA",
+      "n": 6,
+      "minimum_seconds": 0.5711452220002684,
+      "median_seconds": 0.674929134499962,
+      "maximum_seconds": 0.9711319359994377,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:LDA:PAC:v1",
+          "fit_seconds": 0.9711319359994377
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ROS:LDA:PAC:v1",
+          "fit_seconds": 0.7012644989999899
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ADASYN:LDA:PAC:v1",
+          "fit_seconds": 0.63391671699992
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:LDA:PAC:v2",
+          "fit_seconds": 0.6506400989997019
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ROS:LDA:PAC:v2",
+          "fit_seconds": 0.5711452220002684
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ADASYN:LDA:PAC:v2",
+          "fit_seconds": 0.699218170000222
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "PAC",
+      "reducer": "RFE",
+      "n": 6,
+      "minimum_seconds": 14.731479486999888,
+      "median_seconds": 19.854356232499867,
+      "maximum_seconds": 27.84259476599982,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:RFE:PAC:v1",
+          "fit_seconds": 14.731479486999888
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ROS:RFE:PAC:v1",
+          "fit_seconds": 21.095848257999933
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ADASYN:RFE:PAC:v1",
+          "fit_seconds": 18.612864206999802
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:RFE:PAC:v2",
+          "fit_seconds": 23.16329236899992
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ROS:RFE:PAC:v2",
+          "fit_seconds": 27.84259476599982
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ADASYN:RFE:PAC:v2",
+          "fit_seconds": 17.88926856499984
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "PAC",
+      "reducer": "none",
+      "n": 6,
+      "minimum_seconds": 0.6659127210000406,
+      "median_seconds": 0.8500963849996879,
+      "maximum_seconds": 2.2819158879999577,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:none:PAC:v1",
+          "fit_seconds": 0.8250188679994608
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ROS:none:PAC:v1",
+          "fit_seconds": 0.695823123000082
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ADASYN:none:PAC:v1",
+          "fit_seconds": 1.4329062480001085
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:none:PAC:v2",
+          "fit_seconds": 0.875173901999915
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ROS:none:PAC:v2",
+          "fit_seconds": 0.6659127210000406
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ADASYN:none:PAC:v2",
+          "fit_seconds": 2.2819158879999577
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "PaRSEL",
+      "reducer": "FA",
+      "n": 2,
+      "minimum_seconds": 167.351306132,
+      "median_seconds": 186.83887398299998,
+      "maximum_seconds": 206.32644183399998,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:FA:PaRSEL:v1",
+          "fit_seconds": 167.351306132
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:FA:PaRSEL:v2",
+          "fit_seconds": 206.32644183399998
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "PaRSEL",
+      "reducer": "LDA",
+      "n": 6,
+      "minimum_seconds": 65.88467008300086,
+      "median_seconds": 78.18584100249996,
+      "maximum_seconds": 84.96225409900035,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:LDA:PaRSEL:v1",
+          "fit_seconds": 65.88467008300086
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ROS:LDA:PaRSEL:v1",
+          "fit_seconds": 84.96225409900035
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ADASYN:LDA:PaRSEL:v1",
+          "fit_seconds": 83.20436408899968
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:LDA:PaRSEL:v2",
+          "fit_seconds": 77.9238434670001
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ROS:LDA:PaRSEL:v2",
+          "fit_seconds": 78.31479491900018
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ADASYN:LDA:PaRSEL:v2",
+          "fit_seconds": 78.05688708599973
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "PaRSEL",
+      "reducer": "RFE",
+      "n": 6,
+      "minimum_seconds": 94.06717948299956,
+      "median_seconds": 120.24520907750002,
+      "maximum_seconds": 172.25950637999995,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:RFE:PaRSEL:v1",
+          "fit_seconds": 94.06717948299956
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ROS:RFE:PaRSEL:v1",
+          "fit_seconds": 137.7816207320002
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ADASYN:RFE:PaRSEL:v1",
+          "fit_seconds": 110.22446433999994
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:RFE:PaRSEL:v2",
+          "fit_seconds": 130.2659538150001
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ROS:RFE:PaRSEL:v2",
+          "fit_seconds": 172.25950637999995
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ADASYN:RFE:PaRSEL:v2",
+          "fit_seconds": 109.17803367799979
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "PaRSEL",
+      "reducer": "none",
+      "n": 6,
+      "minimum_seconds": 90.69826308899974,
+      "median_seconds": 99.03476027500017,
+      "maximum_seconds": 142.15485404600008,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:none:PaRSEL:v1",
+          "fit_seconds": 90.69826308899974
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ROS:none:PaRSEL:v1",
+          "fit_seconds": 95.25191440300023
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ADASYN:none:PaRSEL:v1",
+          "fit_seconds": 90.69918707200031
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:none:PaRSEL:v2",
+          "fit_seconds": 142.15485404600008
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ROS:none:PaRSEL:v2",
+          "fit_seconds": 102.8176061470001
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ADASYN:none:PaRSEL:v2",
+          "fit_seconds": 108.29543318200012
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "Ridge",
+      "reducer": "FA",
+      "n": 2,
+      "minimum_seconds": 106.92048252699988,
+      "median_seconds": 110.63926613099989,
+      "maximum_seconds": 114.3580497349999,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:FA:Ridge:v1",
+          "fit_seconds": 106.92048252699988
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:FA:Ridge:v2",
+          "fit_seconds": 114.3580497349999
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "Ridge",
+      "reducer": "LDA",
+      "n": 6,
+      "minimum_seconds": 0.6577192210002067,
+      "median_seconds": 0.8131984470001044,
+      "maximum_seconds": 1.17102541299937,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:LDA:Ridge:v1",
+          "fit_seconds": 1.17102541299937
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ROS:LDA:Ridge:v1",
+          "fit_seconds": 1.006477912000264
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ADASYN:LDA:Ridge:v1",
+          "fit_seconds": 0.7032372019994
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:LDA:Ridge:v2",
+          "fit_seconds": 0.8725399210002251
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ROS:LDA:Ridge:v2",
+          "fit_seconds": 0.6577192210002067
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ADASYN:LDA:Ridge:v2",
+          "fit_seconds": 0.7538569729999836
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "Ridge",
+      "reducer": "RFE",
+      "n": 6,
+      "minimum_seconds": 14.797027986999638,
+      "median_seconds": 20.635199309499512,
+      "maximum_seconds": 28.627966888000174,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:RFE:Ridge:v1",
+          "fit_seconds": 14.797027986999638
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ROS:RFE:Ridge:v1",
+          "fit_seconds": 21.47004919199935
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ADASYN:RFE:Ridge:v1",
+          "fit_seconds": 19.800349426999674
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:RFE:Ridge:v2",
+          "fit_seconds": 28.627966888000174
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ROS:RFE:Ridge:v2",
+          "fit_seconds": 27.821347115000208
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ADASYN:RFE:Ridge:v2",
+          "fit_seconds": 17.848583636000058
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "Ridge",
+      "reducer": "none",
+      "n": 6,
+      "minimum_seconds": 1.0545270669999809,
+      "median_seconds": 1.3890276765000635,
+      "maximum_seconds": 1.9931884750001245,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:none:Ridge:v1",
+          "fit_seconds": 1.2242225250001866
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ROS:none:Ridge:v1",
+          "fit_seconds": 1.0545270669999809
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ADASYN:none:Ridge:v1",
+          "fit_seconds": 1.9241778559999148
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:none:Ridge:v2",
+          "fit_seconds": 1.5538328279999405
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ROS:none:Ridge:v2",
+          "fit_seconds": 1.0819086909998532
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ADASYN:none:Ridge:v2",
+          "fit_seconds": 1.9931884750001245
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "SGD",
+      "reducer": "FA",
+      "n": 2,
+      "minimum_seconds": 115.18339287900017,
+      "median_seconds": 120.22223361400006,
+      "maximum_seconds": 125.26107434899995,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:FA:SGD:v1",
+          "fit_seconds": 115.18339287900017
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:FA:SGD:v2",
+          "fit_seconds": 125.26107434899995
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "SGD",
+      "reducer": "LDA",
+      "n": 6,
+      "minimum_seconds": 0.5541885990000992,
+      "median_seconds": 0.617306282999607,
+      "maximum_seconds": 0.6724607890000698,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:LDA:SGD:v1",
+          "fit_seconds": 0.6598542519996045
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ROS:LDA:SGD:v1",
+          "fit_seconds": 0.6724607890000698
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ADASYN:LDA:SGD:v1",
+          "fit_seconds": 0.611636613999508
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:LDA:SGD:v2",
+          "fit_seconds": 0.622975951999706
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ROS:LDA:SGD:v2",
+          "fit_seconds": 0.5541885990000992
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ADASYN:LDA:SGD:v2",
+          "fit_seconds": 0.5864046520000556
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "SGD",
+      "reducer": "RFE",
+      "n": 6,
+      "minimum_seconds": 16.85473099200044,
+      "median_seconds": 19.940576236000197,
+      "maximum_seconds": 28.694253222000043,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:RFE:SGD:v1",
+          "fit_seconds": 16.85473099200044
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ROS:RFE:SGD:v1",
+          "fit_seconds": 20.67992820499967
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ADASYN:RFE:SGD:v1",
+          "fit_seconds": 19.201224267000725
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:RFE:SGD:v2",
+          "fit_seconds": 28.694253222000043
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ROS:RFE:SGD:v2",
+          "fit_seconds": 25.897426783000355
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ADASYN:RFE:SGD:v2",
+          "fit_seconds": 17.658730029000253
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "SGD",
+      "reducer": "none",
+      "n": 6,
+      "minimum_seconds": 0.4878960559999541,
+      "median_seconds": 0.6738998189997574,
+      "maximum_seconds": 1.2373305260000507,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:none:SGD:v1",
+          "fit_seconds": 0.6164768729995558
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ROS:none:SGD:v1",
+          "fit_seconds": 0.4878960559999541
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ADASYN:none:SGD:v1",
+          "fit_seconds": 1.1898270499996215
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:none:SGD:v2",
+          "fit_seconds": 0.731322764999959
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ROS:none:SGD:v2",
+          "fit_seconds": 0.5759809119999773
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ADASYN:none:SGD:v2",
+          "fit_seconds": 1.2373305260000507
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "XGBoost",
+      "reducer": "FA",
+      "n": 1,
+      "minimum_seconds": 118.28728234699997,
+      "median_seconds": 118.28728234699997,
+      "maximum_seconds": 118.28728234699997,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:FA:XGBoost:v1",
+          "fit_seconds": 118.28728234699997
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "XGBoost",
+      "reducer": "LDA",
+      "n": 6,
+      "minimum_seconds": 0.8728617869996924,
+      "median_seconds": 0.8792237924999426,
+      "maximum_seconds": 1.0252286750001076,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:LDA:XGBoost:v1",
+          "fit_seconds": 0.9971775080002772
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ROS:LDA:XGBoost:v1",
+          "fit_seconds": 1.0252286750001076
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ADASYN:LDA:XGBoost:v1",
+          "fit_seconds": 0.8785825650002153
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:LDA:XGBoost:v2",
+          "fit_seconds": 0.8728617869996924
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ROS:LDA:XGBoost:v2",
+          "fit_seconds": 0.8784675420001804
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ADASYN:LDA:XGBoost:v2",
+          "fit_seconds": 0.87986501999967
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "XGBoost",
+      "reducer": "RFE",
+      "n": 6,
+      "minimum_seconds": 15.791465825999694,
+      "median_seconds": 21.379062661499574,
+      "maximum_seconds": 29.787191138000253,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:RFE:XGBoost:v1",
+          "fit_seconds": 15.791465825999694
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ROS:RFE:XGBoost:v1",
+          "fit_seconds": 20.60416633099976
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ADASYN:RFE:XGBoost:v1",
+          "fit_seconds": 22.15395899199939
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:RFE:XGBoost:v2",
+          "fit_seconds": 29.787191138000253
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ROS:RFE:XGBoost:v2",
+          "fit_seconds": 24.0688489070003
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ADASYN:RFE:XGBoost:v2",
+          "fit_seconds": 17.771104298999944
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "diabetes",
+      "model": "XGBoost",
+      "reducer": "none",
+      "n": 6,
+      "minimum_seconds": 0.7461450399996465,
+      "median_seconds": 0.982802009999773,
+      "maximum_seconds": 1.5414035100000092,
+      "rows": [
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:SMOTE:none:XGBoost:v1",
+          "fit_seconds": 0.923128593999536
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ROS:none:XGBoost:v1",
+          "fit_seconds": 0.7461450399996465
+        },
+        {
+          "run_key": "paper_protocol:diabetes:paper_random_split:seed42:ADASYN:none:XGBoost:v1",
+          "fit_seconds": 1.4370710130006046
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:SMOTE:none:XGBoost:v2",
+          "fit_seconds": 1.04247542600001
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ROS:none:XGBoost:v2",
+          "fit_seconds": 0.7639594699999179
+        },
+        {
+          "run_key": "paper_protocol:diabetes:A_literal_reduce_first:seed42:ADASYN:none:XGBoost:v2",
+          "fit_seconds": 1.5414035100000092
+        }
+      ]
+    },
+    {
+      "ledger": "paper_protocol_replication",
+      "track": "heart",
+      "model": "PaRSEL",
+      "reducer": "none",
+      "n": 1,
+      "minimum_seconds": 124.09954538599993,
+      "median_seconds": 124.09954538599993,
+      "maximum_seconds": 124.09954538599993,
+      "rows": [
+        {
+          "run_key": "paper_protocol:heart:A_literal_reduce_first:seed42:SMOTE:none:PaRSEL:v2",
+          "fit_seconds": 124.09954538599993
+        }
+      ]
+    }
+  ]
+}

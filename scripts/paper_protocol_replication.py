@@ -160,7 +160,9 @@ def _sample(name: str, X: np.ndarray, y: np.ndarray, seed: int) -> tuple[np.ndar
     elif name == "ADASYN":
         sampler = ADASYN(random_state=seed, n_neighbors=5)
     else:
-        raise ValueError(name)
+        from scripts.components import make_component_sampler
+
+        sampler = make_component_sampler(name, random_state=seed)
     return sampler.fit_resample(X, y)
 
 
@@ -169,6 +171,7 @@ def _fit_score(
     train_idx: np.ndarray, test_idx: np.ndarray,
     split_protocol: str, reducer_name: str, sampler_name: str, model_name: str,
     audited: bool = False,
+    meta_name: str = "LogitBoost_surrogate", base_names: list[str] | None = None,
 ) -> dict[str, Any]:
     """One bounded fit, reducer and model included, returned to the sole writer."""
     started = time.perf_counter()
@@ -181,7 +184,7 @@ def _fit_score(
     y_train, y_test = y[train_idx], y[test_idx]
     x_balance, y_balance = _sample(sampler_name, x_train, y_train, seed)
     if model_name == "PaRSEL":
-        base_names = ["PAC", "Ridge", "SGD", "XGBoost"]
+        base_names = base_names or ["PAC", "Ridge", "SGD", "XGBoost"]
         groups = pd.factorize(pd.MultiIndex.from_frame(raw_features.iloc[train_idx]))[0]
         folds = (StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=seed)
                  if audited else StratifiedKFold(n_splits=5, shuffle=True, random_state=seed))
@@ -199,7 +202,7 @@ def _fit_score(
                 estimator = make_model(name)
                 estimator.fit(xf, yf)
                 oof[valid, col] = model_scores(estimator, xv)
-        meta = make_model("LogitBoost_surrogate")
+        meta = make_model(meta_name)
         meta.fit(oof, y_train)
         base_models = []
         for name in base_names:
@@ -232,6 +235,8 @@ def _fit_score(
         "roc_auc": roc_auc_score(y_test, score),
         "tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp),
         "fit_seconds": time.perf_counter() - started,
+        "class_counts_before": np.bincount(y_train, minlength=2).tolist(),
+        "class_counts_after": np.bincount(np.asarray(y_balance, dtype=int), minlength=2).tolist(),
     }
 
 

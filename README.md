@@ -187,3 +187,9 @@ Noor, A., Javaid, N., Alrajeh, N., Mansoor, B., Khaqan, A., & Bouk, S. H.
 (2023). “Heart Disease Prediction Using Stacking Model With Balancing
 Techniques and Dimensionality Reduction.” *IEEE Access*, 11.
 [https://doi.org/10.1109/ACCESS.2023.3325681](https://doi.org/10.1109/ACCESS.2023.3325681).
+
+## Code-and-test component checkpoint
+
+The explicit new sampler keys `ProWRAS_reimplementation` and `LoRAS_reimplementation` are **re-implementation, not reference code**. MWMOTE and RWOS use the audited package implementations through adapters. `LogitBoost_true` implements binary Newton/weighted-least-squares LogitBoost; `LogitBoost_surrogate` remains the historical gradient-boosting comparison. LightGBM and CatBoost base definitions have pinned dependencies and small synthetic tests. These component tests are not new project evaluation results.
+
+See [implementation notes](docs/component_implementations.md), [protocol validity](docs/protocols.md), and the [priority runbook with measured timing evidence](docs/RUNBOOK.md). `python -m scripts.component_experiments --suite prowras-lda` only prints a plan; an explicit `--execute` is required to fit new configurations. No long run was launched for this checkpoint.

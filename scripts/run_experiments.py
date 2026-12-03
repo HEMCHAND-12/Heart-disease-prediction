@@ -300,6 +300,10 @@ def transform_pair(
 
 
 def make_model(name: str, overrides: dict[str, Any] | None = None) -> Any:
+    if name in ("LogitBoost_true", "LightGBM", "CatBoost"):
+        from scripts.components import make_component_model
+
+        return make_component_model(name, overrides)
     params = PAPER_PARAMS[name].copy()
     params.update(overrides or {})
     if name == "PAC": return PassiveAggressiveClassifier(**params)
@@ -311,6 +315,10 @@ def make_model(name: str, overrides: dict[str, Any] | None = None) -> Any:
 
 
 def make_sampler(name: str) -> Any:
+    if name in ("ProWRAS_reimplementation", "LoRAS_reimplementation", "MWMOTE_reference", "RWOS_reference"):
+        from scripts.components import make_component_sampler
+
+        return make_component_sampler(name, random_state=SEED)
     if name == "ROS": return RandomOverSampler(random_state=SEED)
     if name == "ADASYN": return ADASYN(random_state=SEED, n_neighbors=5)
     if name == "SMOTE": return SMOTE(random_state=SEED, k_neighbors=5)
