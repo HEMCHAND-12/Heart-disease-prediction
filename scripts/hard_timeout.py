@@ -48,9 +48,10 @@ def run_with_hard_timeout(
             output.close()
             process.close()
             raise ExperimentTimeout(f"experiment exceeded {timeout_seconds} seconds; child process killed")
+        exitcode = process.exitcode
         output.close()
         process.close()
-        raise RuntimeError(f"experiment child exited with code {process.exitcode} without a result")
+        raise RuntimeError(f"experiment child exited with code {exitcode} without a result")
     process.join(5)
     if process.is_alive():
         process.terminate()

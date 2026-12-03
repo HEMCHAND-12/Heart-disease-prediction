@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import argparse
+
 import pandas as pd
 
 from scripts.run_experiments import RESULTS
@@ -105,6 +107,7 @@ def _closest_statement(frame: pd.DataFrame, track: str, variants: list[str], tar
 
 def render_section() -> str:
     frame = pd.read_csv(PAPER_RESULTS)
+    frame = frame[frame.dataset_variant.str.startswith("paper_protocol_leaky_")]
     if frame.run_key.duplicated().any():
         raise ValueError("Paper-protocol result ledger contains duplicate run keys")
     expected = 1152
@@ -171,15 +174,47 @@ def render_section() -> str:
     return "\n".join(pieces)
 
 
-def update_report() -> None:
+def render_partial_section() -> str:
+    frame = pd.read_csv(PAPER_RESULTS)
+    if frame.run_key.duplicated().any():
+        raise ValueError("Paper-protocol result ledger contains duplicate run keys")
+    legacy = frame[frame.dataset_variant.str.startswith("paper_protocol_leaky_")]
+    audited = frame[frame.dataset_variant.str.startswith("audited_v2_")]
+    pieces = [
+        "## Paper-protocol replication (incomplete)", "",
+        ("**paper protocol - not a valid generalisation estimate**. Legacy A/B/C labels do not match the master task. "
+        "Legacy A uses random row splits and train-only reduction; B uses group splits and full-data reduction; "
+        "C uses random row splits and full-data reduction. Preserve these meanings and run keys."), "",
+        (f"Legacy grid: **{len(legacy)}/1,152** recorded rows. Corrected audited_v2 grid: **{len(audited)}/1,152** recorded rows. "
+        "These are separate grids; rows are not combined to claim completion."), "",
+        ("Corrected A_literal_reduce_first uses full-data reduction and a random row split. "
+        "B_random_train_only fits reduction on training rows but permits duplicate overlap across the outer random split. "
+        "C_fully_group_safe uses grouped outer and OOF partitions, with preprocessing, reduction and sampling fitted inside OOF training folds. "
+        "Only C is intended as the fully leakage-free protocol. All sampling is training-only. "
+        "No-reduction A has no fitted reducer to leak. Scores remain uncalibrated."), "",
+        "| Grid | Track | Protocol | Status | Recorded rows |", "|---|---|---|---|---:|",
+    ]
+    for grid_name, subset in (("legacy", legacy), ("audited_v2", audited)):
+        for (track, variant, status), group in subset.groupby(["track", "dataset_variant", "status"]):
+            pieces.append(f"| {grid_name} | {track} | {variant} | {status} | {len(group)} |")
+    pieces += ["", ("A-versus-C gap: **not yet established**. The matched corrected fixed PaRSEL + ROS + LDA cells "
+               "have not all been evaluated. No missing result or gap is inferred from the legacy labels. "
+               "See `docs/RUNBOOK.md` for exact resume commands. An incomplete grid remains a verifier failure.")]
+    return "\n".join(pieces)
+
+
+def update_report(allow_partial: bool = False) -> None:
     report = REPORT.read_text(encoding="utf-8")
     if START not in report or END not in report:
         raise ValueError("Report does not contain the paper-protocol section markers")
     start = report.index(START) + len(START)
     end = report.index(END)
-    report = report[:start] + "\n\n" + render_section() + "\n\n" + report[end:]
+    section = render_partial_section() if allow_partial else render_section()
+    report = report[:start] + "\n\n" + section + "\n\n" + report[end:]
     REPORT.write_text(report, encoding="utf-8")
 
 
 if __name__ == "__main__":
-    update_report()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--allow-partial", action="store_true", help="Publish explicit incomplete coverage, never fabricate cells")
+    update_report(parser.parse_args().allow_partial)

@@ -1,0 +1,70 @@
+{
+  "all_runs": {
+    "rows": 142,
+    "statuses": {
+      "ok": 93,
+      "failed": 49
+    },
+    "timeout_rows": 0,
+    "duplicate_run_keys": 6,
+    "unresolved_attempts": []
+  },
+  "extension_results": {
+    "rows": 252,
+    "statuses": {
+      "planned": 1,
+      "ok": 251
+    },
+    "timeout_rows": 0,
+    "duplicate_run_keys": 0,
+    "unresolved_attempts": []
+  },
+  "heart_experiments": {
+    "rows": 121,
+    "statuses": {
+      "unavailable": 18,
+      "ok": 86,
+      "superseded": 12,
+      "failed": 4,
+      "started": 1
+    },
+    "timeout_rows": 4,
+    "duplicate_run_keys": 0,
+    "unresolved_attempts": []
+  },
+  "heart_clean_v1": {
+    "rows": 104,
+    "statuses": {
+      "ok": 102,
+      "failed": 2
+    },
+    "timeout_rows": 2,
+    "duplicate_run_keys": 68,
+    "unresolved_attempts": []
+  },
+  "heart_clean_v2": {
+    "rows": 19,
+    "statuses": {
+      "started": 8,
+      "ok": 10,
+      "interrupted": 1
+    },
+    "timeout_rows": 0,
+    "duplicate_run_keys": 0,
+    "unresolved_attempts": [
+      "HEART:CLEAN:raw_raw:PaRSEL:RFE:attempt:clean_v2",
+      "HEART:CLEAN:raw_raw:PaRSEL:RFE:attempt:clean_v2_recovery_20261203",
+      "HEART:CLEAN:clean_clean:PaRSEL:LDA:attempt:clean_v2"
+    ]
+  },
+  "paper_protocol_replication": {
+    "rows": 60,
+    "statuses": {
+      "ok": 60
+    },
+    "timeout_rows": 0,
+    "duplicate_run_keys": 0,
+    "unresolved_attempts": []
+  },
+  "paper_protocol_unresolved_markers": []
+}

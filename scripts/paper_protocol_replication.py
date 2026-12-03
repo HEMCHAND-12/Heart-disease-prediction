@@ -11,6 +11,9 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
+import json
+import os
 import time
 import uuid
 from datetime import UTC, datetime
@@ -60,6 +63,7 @@ from scripts.run_experiments import (
 ROOT = Path(__file__).resolve().parents[1]
 RESULT = ROOT / "results" / "paper_protocol_replication.csv"
 TIMEOUT_SECONDS = 600
+ATTEMPTS = ROOT / "results" / "paper_protocol_attempts"
 MODELS = ["PaRSEL", "PAC", "Ridge", "SGD", "XGBoost", "LogitBoost_surrogate"]
 SAMPLERS = ["SMOTE", "ROS", "ADASYN"]
 REDUCERS = ["none", "RFE", "LDA", "FA"]
@@ -101,7 +105,7 @@ def load_heart(clean: bool = False) -> tuple[pd.DataFrame, list[str], str]:
 
 def _indices(y: np.ndarray, features: pd.DataFrame, seed: int, protocol: str) -> tuple[np.ndarray, np.ndarray]:
     all_idx = np.arange(len(y))
-    if protocol == "grouped_reduce_first":
+    if protocol in {"grouped_reduce_first", "fully_group_safe"}:
         group_ids = pd.factorize(pd.MultiIndex.from_frame(features))[0]
         splitter = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=seed)
         train_idx, test_idx = next(splitter.split(all_idx, y, group_ids))
@@ -164,6 +168,7 @@ def _fit_score(
     track: str, raw_features: pd.DataFrame, y: np.ndarray, seed: int,
     train_idx: np.ndarray, test_idx: np.ndarray,
     split_protocol: str, reducer_name: str, sampler_name: str, model_name: str,
+    audited: bool = False,
 ) -> dict[str, Any]:
     """One bounded fit, reducer and model included, returned to the sole writer."""
     started = time.perf_counter()
@@ -177,14 +182,23 @@ def _fit_score(
     x_balance, y_balance = _sample(sampler_name, x_train, y_train, seed)
     if model_name == "PaRSEL":
         base_names = ["PAC", "Ridge", "SGD", "XGBoost"]
-        folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=seed)
+        groups = pd.factorize(pd.MultiIndex.from_frame(raw_features.iloc[train_idx]))[0]
+        folds = (StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=seed)
+                 if audited else StratifiedKFold(n_splits=5, shuffle=True, random_state=seed))
         oof = np.zeros((len(y_train), len(base_names)), dtype=float)
-        for fit, valid in folds.split(x_train, y_train):
-            xf, yf = _sample(sampler_name, x_train[fit], y_train[fit], seed)
+        for fit, valid in folds.split(x_train, y_train, groups):
+            if split_protocol == "fully_group_safe":
+                xf_raw, xv, _, _ = _fit_transform(
+                    track, raw_features, y, train_idx[fit], train_idx[valid],
+                    reducer_name, False, seed,
+                )
+            else:
+                xf_raw, xv = x_train[fit], x_train[valid]
+            xf, yf = _sample(sampler_name, xf_raw, y_train[fit], seed)
             for col, name in enumerate(base_names):
                 estimator = make_model(name)
                 estimator.fit(xf, yf)
-                oof[valid, col] = model_scores(estimator, x_train[valid])
+                oof[valid, col] = model_scores(estimator, xv)
         meta = make_model("LogitBoost_surrogate")
         meta.fit(oof, y_train)
         base_models = []
@@ -234,9 +248,26 @@ def _append(row: dict[str, Any]) -> None:
             writer.writeheader()
         writer.writerow(row)
         stream.flush()
+        os.fsync(stream.fileno())
 
 
-def run(track: str, limit: int | None = None) -> None:
+def claim_attempt(key: str, timeout_seconds: int) -> bool:
+    """Exclusive durable pre-fit marker. Interrupted keys are never retried."""
+    ATTEMPTS.mkdir(parents=True, exist_ok=True)
+    path = ATTEMPTS / (hashlib.sha256(key.encode()).hexdigest() + ".json")
+    try:
+        with path.open("x", encoding="utf-8") as stream:
+            json.dump({"run_key": key, "started_utc": _time(),
+                       "timeout_seconds": timeout_seconds}, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+    except FileExistsError:
+        return False
+    return True
+
+
+def run(track: str, limit: int | None = None, stack_timeout: int = 600,
+        protocol_set: str = "audited_v2", run_version: str | None = None) -> None:
     if track == "diabetes":
         frame, features, target = load_diabetes()
         seeds = (42, 0, 1, 2)
@@ -257,6 +288,15 @@ def run(track: str, limit: int | None = None) -> None:
         variants.append(("paper_style_cleaning", "paper_random_reduce_first", "full_data_leaky"))
     else:
         raise ValueError(track)
+    if protocol_set == "audited_v2":
+        variants = [
+            ("A_literal_reduce_first", "paper_random_reduce_first", "full_data_leaky"),
+            ("B_random_train_only", "paper_random_split", "train_only"),
+            ("C_fully_group_safe", "fully_group_safe", "train_only"),
+        ]
+        if track == "heart":
+            variants.append(("cleaned_C_fully_group_safe", "fully_group_safe", "train_only"))
+    key_version = run_version or ("v2" if protocol_set == "audited_v2" else "v1")
     y = frame[target].to_numpy(dtype=int)
     X = frame[features].reset_index(drop=True)
     planned = 0
@@ -267,25 +307,33 @@ def run(track: str, limit: int | None = None) -> None:
             completed = {row["run_key"] for row in csv.DictReader(stream) if row.get("run_key")}
     for variant_name, split_protocol, scope in variants:
         variant_X, variant_y, cleaned_rows = X, y, len(frame)
-        if variant_name == "paper_style_cleaning":
+        if variant_name in {"paper_style_cleaning", "cleaned_C_fully_group_safe"}:
             clean, _, _ = load_heart(True)
             variant_X = clean[features].reset_index(drop=True)
             variant_y = clean[target].to_numpy(dtype=int)
             cleaned_rows = len(clean)
         for seed in seeds:
             tr, te = _indices(variant_y, variant_X, seed,
-                "grouped_reduce_first" if split_protocol == "paper_reduce_first" else "random")
+                "grouped_reduce_first" if split_protocol == "paper_reduce_first" else split_protocol)
             overlap = _overlap_count(variant_X, tr, te)
             for reducer_name in REDUCERS:
                 for sampler_name in SAMPLERS:
                     for model_name in MODELS:
                         planned += 1
-                        key = f"paper_protocol:{track}:{variant_name}:seed{seed}:{sampler_name}:{reducer_name}:{model_name}:v1"
+                        key = f"paper_protocol:{track}:{variant_name}:seed{seed}:{sampler_name}:{reducer_name}:{model_name}:{key_version}"
+                        if run_version and any(k.rsplit(":", 1)[0] == key.rsplit(":", 1)[0] for k in completed):
+                            # New keys recover interrupted fits, never rescore a terminal configuration.
+                            continue
                         if key in completed:
                             continue
+                        timeout = stack_timeout if model_name == "PaRSEL" else TIMEOUT_SECONDS
+                        if not claim_attempt(key, timeout):
+                            print(f"Blocked prior attempt: {key}", flush=True)
+                            continue
+                        print(f"Starting {key}; timeout={timeout}s", flush=True)
                         base: dict[str, Any] = {
                             "run_id": uuid.uuid4().hex[:12], "run_key": key, "timestamp_utc": _time(),
-                            "track": track, "dataset_variant": f"paper_protocol_leaky_{track}_{variant_name}",
+                            "track": track, "dataset_variant": f"{'audited_v2' if protocol_set == 'audited_v2' else 'paper_protocol_leaky'}_{track}_{variant_name}",
                             "split_protocol": split_protocol,
                             "reducer_scope": (
                                 scope if reducer_name != "none" else "train_only"
@@ -299,7 +347,8 @@ def run(track: str, limit: int | None = None) -> None:
                             result = run_with_hard_timeout(
                                 _fit_score, track, variant_X, variant_y, seed, tr, te,
                                 split_protocol, reducer_name, sampler_name, model_name,
-                                timeout_seconds=TIMEOUT_SECONDS,
+                                protocol_set == "audited_v2",
+                                timeout_seconds=timeout,
                             )
                             base.update(result)
                         except Exception as error:  # noqa: BLE001
@@ -318,9 +367,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("track", choices=("diabetes", "heart", "both"))
     parser.add_argument("--limit", type=int, help="bounded smoke/checkpoint run; safe to resume")
+    parser.add_argument("--stack-timeout", type=int, choices=(600, 1800), default=600)
+    parser.add_argument("--protocol-set", choices=("legacy", "audited_v2"), default="audited_v2")
+    parser.add_argument("--run-version", help="Explicit new version for interrupted attempts; never reuse an old key")
     args = parser.parse_args()
     for selected in (("diabetes", "heart") if args.track == "both" else (args.track,)):
-        run(selected, args.limit)
+        run(selected, args.limit, args.stack_timeout, args.protocol_set, args.run_version)
 
 
 if __name__ == "__main__":
