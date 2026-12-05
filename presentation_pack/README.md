@@ -46,3 +46,7 @@ Also included: `tables/paper_inconsistencies.csv` and `.md`, with the slide-read
 - Demo screenshots are placeholders for the presenter to add.
 - The paper inconsistency summary uses the findings stated in `results/comparison_to_paper.md` and `docs/decisions.md`; exact original paper rows are not in a separate local data file.
 - `python-pptx` is unavailable in the active environment; no installation was attempted.
+
+## Generated evidence refresh
+
+`PYTHONPATH=. python -m scripts.paper_comparison --refresh` rebuilds the HTML deck and Markdown report copy from generated comparison outputs. The original figure assets and PDF snapshots remain historical and are not refreshed by this command. The new HTML deck labels missing evaluations as planned/not run until ledger rows exist; implementation tests are not project results. Optional Word export uses `python -m scripts.export_word`; python-docx is currently missing.

@@ -5,9 +5,7 @@ J4: LightGBM/CatBoost stacks and standalone | {'pending': 10} | remaining ETA=un
 J5: MWMOTE/RWOS + LDA/RFE | {'pending': 40} | remaining ETA=unknown (40 untimed; known subtotal 0.000s) | dependencies=none
 J6: prespecified protocol A vs C | {'done': 1, 'pending': 9} | remaining ETA=unknown (9 untimed; known subtotal 0.000s) | dependencies=none
 J7: remaining eight-balancer full grid | {'pending': 272, 'shared': 48} | remaining ETA=unknown (272 untimed; known subtotal 0.000s) | dependencies=J2,J5
-J8: training-only tuned best configuration | {'blocked': 2} | remaining ETA=unknown (blocked; not executable) | dependencies=J2,J3,J4,J5,J7
-  BLOCKED diabetes: No validated grouped training-CV search/selection implementation or frozen search budget; test-ledger ranking is forbidden.
-  BLOCKED heart: No validated grouped training-CV search/selection implementation or frozen search budget; test-ledger ranking is forbidden.
-J9: Pima external validation of final model | {'blocked': 1} | remaining ETA=unknown (blocked; not executable) | dependencies=none
-  BLOCKED diabetes: Pima lacks required final-model predictors (including HbA1c); direct validation of the saved final model is incompatible. A prespecified reduced-feature model and external-data audit are required.
-Total remaining ETA: unknown; known subtotal=0.000s; untimed unique cells=341. Blocked jobs are excluded, not complete.
+J8: frozen grouped training-only CV search | {'pending': 2} | remaining ETA=unknown (2 untimed; known subtotal 0.000s) | dependencies=none
+J9: Pima: separate diabetes_shared_features_v1 model | {'blocked': 1} | remaining ETA=unknown (blocked; not executable) | dependencies=none
+  BLOCKED: Missing native Pima file: /home/hemchand/Major project/data/pima.csv; no automatic download or adaptation
+Total remaining ETA: unknown; known subtotal=0.000s; untimed unique cells=343. Blocked jobs are excluded, not complete.

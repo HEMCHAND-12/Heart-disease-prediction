@@ -37,12 +37,12 @@ Neither tmux nor nohup makes a process survive a reboot. They preserve it across
 | J5 | MWMOTE/RWOS package implementations × LDA/RFE × PAC/Ridge/SGD/XGBoost/PaRSEL; diabetes then heart | 40 pending | Unknown | None |
 | J6 | Fixed PaRSEL + ROS + LDA, corrected A literal vs C leakage-free; diabetes seeds 42/0/1/2, heart seed 42 | 10 cells, one already terminal and nine pending | Unknown for missing cells | Matched cells required before claiming a gap |
 | J7 | 8 balancers × none/RFE/LDA/FA × five paper models; diabetes then heart | 320 planned cells, 48 shared with J2/J5; 272 additional pending | Unknown | J2/J5 shared cells execute earlier in the full queue |
-| J8 | Select/tune using grouped training-only CV, both tracks | **Blocked** | Unknown | J2/J3/J4/J5/J7 and a validated search implementation with frozen budget |
-| J9 | Pima external validation of the final diabetes model | **Blocked** | Unknown | Compatible external schema/model and an external-data audit |
+| J8 | Frozen grouped training-CV search, both tracks | Two runnable searches; per-fold checkpoints | Unknown | Committed frozen config and training data; no test-ledger rankings |
+| J9 | Separate diabetes_shared_features_v1 external experiment | Implemented; blocked only until native Pima/provenance are supplied | Unknown | Native external data and provenance; never the final eight-feature model |
 
-These are counts from the queue plan and existing ledgers, not performance results. J1's historical stack rows retain their OOF limitations; completion does not retroactively certify them. J8 has no validated frozen training-CV search/selection path. It must not select the best test-ledger row. J9 cannot score the saved final diabetes model on Pima because required predictors, including HbA1c, are absent. A separately prespecified reduced-feature model would be a different experiment, not validation of that final model. The queue never fabricates values or silently substitutes either job.
+These are counts from the queue plan and existing ledgers, not performance results. J1's historical stack rows retain their OOF limitations; completion does not retroactively certify them. J8 is now implemented with the frozen candidate bank and grouped nested training-CV workflow described below. J9 now names the separate three-feature experiment; it never loads the final eight-feature model. Native Pima data and its provenance are still missing, so no external result is claimed. See `docs/tuning_and_external_protocols.md` for the frozen designs and measurement warning.
 
-Dependencies describe ordering/shared comparisons. `--only JOB` deliberately permits an independently runnable job without launching its predecessors. A shared comparator is reused once, not refitted. A terminal failure is also skipped; it is not a successful comparison. Status prints the native ledger success/failure counts. J8/J9 remain blocked even when other jobs finish.
+Dependencies describe ordering/shared comparisons. `--only JOB` deliberately permits an independently runnable job without launching its predecessors. A shared comparator is reused once, not refitted. A terminal failure is also skipped; it is not a successful comparison. Status prints the native ledger success/failure counts. J8 is runnable independently of J7 because its candidate bank is frozen. J9 becomes runnable only when its required native data and provenance checks pass.
 
 ## Inspection and bounded selection
 
@@ -232,7 +232,7 @@ PYTHONPATH=. .venv/bin/python scripts/verify_report_numbers.py
 
 Component results go to `results/component_experiments.csv`; durable JSON attempts to `results/component_attempts/`. The marker precedes all fitting. Result rows retain code/source hashes, sampler provenance in their name, base/meta definitions, class counts, timeout and terminal errors. A marker with no terminal row blocks that exact key. Recovery uses a new explicit `--version components_recovery_YYYYMMDD` after inspecting the marker; never erase it. A successful configuration identity cannot be rescored by changing version or code hash. Recovery versions are for unscored attempts; genuinely different model configurations need distinct explicit identities. Do not retry in a loop if the execution host kills fits. Preserve logs and report incompleteness.
 
-The existing complete-grid report renderer and verifier still expect the legacy grid; full corrected-grid and component-grid report integration is unfinished. `--allow-partial` publishes explicit incompleteness without waiving verifier checks. Training-CV hyperparameter tuning, E8 external validation, saved heart-pipeline cleaning options and final packaging remain unfinished master-task work. No new model performance is claimed by this code-and-test checkpoint.
+The existing complete-grid report renderer and verifier still expect the legacy grid; full corrected-grid and component-grid report integration is unfinished. `--allow-partial` publishes explicit incompleteness without waiving verifier checks. Training-CV tuning and separate E8 shared-feature runners are implemented; their project evaluations remain not run. Saved heart-pipeline cleaning/deployment and final packaging still need appropriate evaluated artifacts. No new model performance is claimed by this code-and-test checkpoint.
 
 ## Code-only follow-up — 2026-12-05
 
@@ -250,3 +250,19 @@ PYTHONPATH=. .venv/bin/python scripts/master_audit.py
 The audit now includes component attempt markers even when no component result CSV exists, and reports malformed markers instead of treating them as successful or deleting them. Existing report-number verification remains strict about the legacy duplicate ledger and incomplete grid. [Current evidence status](evidence_status.md) contains ledger-derived counts and pending comparisons; it is not a completion claim.
 
 Follow-up verification: 88 tests passed; targeted Ruff checks passed. The report-number verifier still checks 143 existing values and reports the preserved 68 duplicate legacy clean_v1 run-key rows and incomplete legacy grid. No benchmark ledger or saved production model was rewritten.
+
+## J8/J9 and generated reporting follow-up
+
+See [tuning_and_external_protocols.md](tuning_and_external_protocols.md) for the frozen search space/budget, checkpoint/recovery rules and the separate external model. No production evaluation was launched for this change. J8 has per-CV-fit/final-fit timeouts rather than a single timeout for its entire search. Interrupted CV checkpoints are recovered only with an explicit new version; terminal folds and final rows are never silently retested.
+
+```bash
+PYTHONPATH=. python -m scripts.run_queue --list
+PYTHONPATH=. python -m scripts.run_queue --dry-run --only J8
+# Execute later in the user's terminal only:
+PYTHONPATH=. python -m scripts.run_queue --run --only J8 --stop-on-error
+PYTHONPATH=. python -m scripts.run_queue --dry-run --only J9
+PYTHONPATH=. python -m scripts.paper_comparison --refresh
+python -m scripts.export_word --source docs/final_report.md --output docs/export/final_report.docx
+```
+
+Word export currently requires the missing optional `python-docx` package. Install it locally with `python -m pip install python-docx`. No actual Word output or layout is claimed until that succeeds. The paper comparison refresh reads partial ledgers, generates Tables 3–12 with missing cells shown as `not run`, updates the report/heart review/HTML deck and keeps historical/protocol variants separate. Queue completion/interruption attempts this refresh without reclassifying a packaging failure as a reason to retest models. PDF snapshots are historical and are not regenerated by the HTML/Markdown refresh.

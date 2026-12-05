@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LEDGERS = ("all_runs", "extension_results", "heart_experiments", "heart_clean_v1",
-           "heart_clean_v2", "paper_protocol_replication", "component_experiments")
+           "heart_clean_v2", "paper_protocol_replication", "component_experiments", "tuning_cv", "tuning_results", "external_validation")
 
 
 def audit() -> dict:
@@ -36,6 +36,9 @@ def audit() -> dict:
     for name, directory, ledger in (
         ("paper_protocol", "paper_protocol_attempts", "paper_protocol_replication"),
         ("component", "component_attempts", "component_experiments"),
+        ("tuning_cv", "tuning_cv_attempts", "tuning_cv"),
+        ("tuning_final", "tuning_final_attempts", "tuning_results"),
+        ("external", "external_attempts", "external_validation"),
     ):
         attempts = ROOT / "results" / directory
         if not attempts.exists():

@@ -654,8 +654,92 @@ pipeline; its predictions and both threshold rows are stored in
 `results/heart_model_test_predictions.csv` and
 `results/heart_experiments.csv`.
 
+### Effect of data cleaning
+
+`clean_v1` is a separate, pre-registered cleaning comparison, not a reproduction
+of Table 12. Its fixed rules are in `docs/cleaning_rules_v1.md` and their JSON
+SHA-256 is `bafc8c1d87cd18f4b9d12e6c28d88239513f61b1df2273eb1649efaacbd091d1`.
+The constants drop missing values, exact 12-column duplicates excluding `id`,
+out-of-range systolic/diastolic pressure, non-positive pulse-pressure ordering,
+out-of-range height/weight, and BMI outside 12--60. No percentile trimming is
+part of this version.
+
+| Rule | Removed in order | Removed alone | Rows remaining |
+|---|---:|---:|---:|
+| R1 missing values | 0 | 0 | 70,000 |
+| R2 exact duplicates | 24 | 24 | 69,976 |
+| R3 `ap_hi` 70--250 | 229 | 229 | 69,747 |
+| R4 `ap_lo` 40--150 | 1,017 | 1,034 | 68,730 |
+| R5 `ap_hi > ap_lo` | 88 | 1,236 | 68,642 |
+| R6 height 120--220 | 50 | 53 | 68,592 |
+| R7 weight 30--200 | 6 | 7 | 68,586 |
+| R8 BMI 12--60 | 25 | 74 | 68,561 |
+
+The final cleaned frame has 68,561 rows: 34,641 negative (50.53%) and 33,920
+positive (49.47%). This is far from 50,000 rows.
+
+Rows sharing all eleven predictor values were assigned as a group by a
+seed-42, five-fold `StratifiedGroupKFold` split, taking one fold as test.
+The raw partition is 55,999 train / 14,001 test; the cleaned subset is 54,820
+train / 13,741 test. The saved `clean_v1` assignment has zero shared predictor
+combinations between train and test. `raw_raw` trains and tests on raw rows. `clean_clean`
+trains and tests only on rows surviving R1--R8. `clean_rawtest` trains on the
+cleaned training subset but tests on every raw row in the same held-out
+predictor groups as `clean_clean`, including removed rows in those groups.
+Cleaning test rows therefore changes what the test set measures: B and C
+answer different questions.
+
+The table uses the earliest completed deterministic row for each logical
+configuration and operating point in `results/heart_clean_v1.csv`. Values in
+each cell are accuracy / precision / recall / F1 / specificity / ROC-AUC /
+PR-AUC / Brier. Thresholds were selected only on a group-safe training-side
+validation partition and then frozen.
+
+| Configuration and frozen point | A raw_raw | B clean_clean | C clean_rawtest |
+|---|---|---|---|
+| Surrogate + RFE, max-F1 | 0.6964 / 0.6523 / 0.8401 / 0.7344 / 0.5529 / 0.7954 / 0.7808 / 0.1834 | 0.7064 / 0.6678 / 0.8107 / 0.7323 / 0.6039 / 0.7932 / 0.7780 / 0.1845 | 0.7075 / 0.6713 / 0.8126 / 0.7352 / 0.6026 / 0.7937 / 0.7790 / 0.1842 |
+| Surrogate + RFE, recall >= 0.90 | 0.6513 / 0.5997 / 0.9089 / 0.7226 / 0.3940 / 0.7954 / 0.7808 / 0.1834 | 0.6564 / 0.6028 / 0.8990 / 0.7217 / 0.4182 / 0.7932 / 0.7780 / 0.1845 | 0.6586 / 0.6069 / 0.8994 / 0.7247 / 0.4181 / 0.7937 / 0.7790 / 0.1842 |
+| XGBoost, max-F1 | 0.7157 / 0.6800 / 0.8143 / 0.7411 / 0.6173 / 0.8020 / 0.7911 / 0.1804 | 0.7163 / 0.6809 / 0.8044 / 0.7375 / 0.6297 / 0.8009 / 0.7898 / 0.1810 | 0.7174 / 0.6843 / 0.8066 / 0.7405 / 0.6284 / 0.8018 / 0.7927 / 0.1806 |
+| XGBoost, recall >= 0.90 | 0.6612 / 0.6086 / 0.9017 / 0.7267 / 0.4210 / 0.8020 / 0.7911 / 0.1804 | 0.6644 / 0.6095 / 0.8979 / 0.7261 / 0.4349 / 0.8009 / 0.7898 / 0.1810 | 0.6667 / 0.6136 / 0.8989 / 0.7294 / 0.4347 / 0.8018 / 0.7927 / 0.1806 |
+| PaRSEL + LDA, max-F1 | 0.5929 / 0.5542 / 0.9464 / 0.6991 / 0.2398 / 0.7764 / 0.7619 / 0.1920 | 0.6736 / 0.6230 / 0.8646 / 0.7242 / 0.4860 / 0.7800 / 0.7581 / 0.1912 | 0.6750 / 0.6268 / 0.8642 / 0.7266 / 0.4861 / 0.7799 / 0.7609 / 0.1912 |
+| PaRSEL + LDA, recall >= 0.90 | 0.5583 / 0.5318 / 0.9714 / 0.6873 / 0.1458 / 0.7764 / 0.7619 / 0.1920 | 0.6010 / 0.5574 / 0.9462 / 0.7015 / 0.2620 / 0.7800 / 0.7581 / 0.1912 | 0.6037 / 0.5615 / 0.9443 / 0.7043 / 0.2637 / 0.7799 / 0.7609 / 0.1912 |
+| PaRSEL + RFE, max-F1 | 0.6981 / 0.6566 / 0.8296 / 0.7331 / 0.5667 / 0.7910 / 0.7740 / 0.1853 | 0.7156 / 0.6813 / 0.8006 / 0.7361 / 0.6321 / 0.7947 / 0.7744 / 0.1835 | 0.7164 / 0.6846 / 0.8022 / 0.7387 / 0.6308 / 0.7951 / 0.7764 / 0.1833 |
+| PaRSEL + RFE, recall >= 0.90 | 0.6497 / 0.5983 / 0.9104 / 0.7220 / 0.3894 / 0.7910 / 0.7740 / 0.1853 | 0.6475 / 0.5944 / 0.9088 / 0.7187 / 0.3908 / 0.7947 / 0.7744 / 0.1835 | 0.6497 / 0.5983 / 0.9094 / 0.7218 / 0.3903 / 0.7951 / 0.7764 / 0.1833 |
+
+The evaluation launcher was interrupted while terminal sessions were being
+monitored, which produced duplicate append-only submissions for several
+identical run keys and repeated test scoring. Those duplicate rows are kept
+for audit and are not used to choose any setting; they are a protocol failure
+for the affected reruns. The primary rows above are the earliest completed
+rows, and the duplicate-key anomaly is recorded in the ledger audit.
+
 <!-- PAPER-PROTOCOL-REPLICATION:START -->
-<!-- Generated from results/paper_protocol_replication.csv after the full grid completes. -->
+
+## Ledger evidence and protocol coverage
+
+Coverage counts logical configurations, not raw rows or operating thresholds. The two protocol grids are separate. Duplicate configurations remain visible and prevent completion certification.
+
+| Grid | Raw rows | Terminal cells | Expected | Missing | Duplicate configurations | Duplicate keys | Unexpected cells | Terminal coverage complete |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| legacy | 59 | 59 | 1152 | 1093 | 0 | 0 | 0 | no |
+| audited_v2 | 59 | 59 | 1152 | 1093 | 0 | 0 | 0 | no |
+
+### Prespecified PaRSEL + ROS + LDA comparisons
+
+**paper protocol - not a valid generalisation estimate** applies to A. Gaps are A minus C on the same track and seed, never a comparison of test-selected maxima.
+
+| Track | Seed | Status | Accuracy gap A−C | ROC-AUC gap A−C | Evidence |
+|---|---:|---|---:|---:|---|
+| diabetes | 42 | pending | — | — | missing matched A/C cells |
+| diabetes | 0 | pending | — | — | missing matched A/C cells |
+| diabetes | 1 | pending | — | — | missing matched A/C cells |
+| diabetes | 2 | pending | — | — | missing matched A/C cells |
+| heart | 42 | pending | — | — | missing matched A/C cells |
+
+### Component evaluation ledger
+
+No component evaluation rows are recorded. Synthetic unit tests are not project performance results.
+
 <!-- PAPER-PROTOCOL-REPLICATION:END -->
 
 ## Limitations
@@ -690,7 +774,7 @@ pipeline; its predictions and both threshold rows are stored in
 
 ## Future Work
 
-Remaining planned work: E3 additional base learners and drop-one ablations, and E8 independent Pima validation. The heart Table 12 experiment is a separate extension and uses the original tracked cardiovascular source. For E8, map Pima glucose, BMI, and age to the documented common features, omit unmatched variables, and describe the measurement and population differences. Do not merge Pima rows into development data. The current Streamlit demo is educational only and must not be used for clinical decisions.
+Current evaluation status is generated below from ledger rows. E8 is a separate shared-feature model, not validation of the saved final diabetes model. No new evaluation is claimed without a row.
 
 ### Progress Snapshot
 
@@ -705,3 +789,341 @@ Remaining planned work: E3 additional base learners and drop-one ablations, and 
    “Heart Disease Prediction Using Stacking Model With Balancing Techniques
    and Dimensionality Reduction,” *IEEE Access*, vol. 11, 2023,
    doi: [10.1109/ACCESS.2023.3325681](https://doi.org/10.1109/ACCESS.2023.3325681).
+
+<!-- GENERATED-PAPER-COMPARISON:START -->
+## Generated paper Tables 3–12 and current evaluation status
+
+Generated from `docs/generated/paper_comparison.json`; earlier report sections retain their frozen historical run scope. `ok` means a measured ledger row, not exact paper comparability or clinical validity. Missing cells read **not run**. Surrogate/true learners and reimplementations are explicit.
+
+- E3 evaluation: planned — not run
+- J8 training CV checkpoints: planned — not run
+- J8 tuned evaluation: planned — not run
+- E8 shared-feature evaluation: planned — not run
+
+### Published Table 3: current component comparison
+
+Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averaging conventions are not fully specified. Paper times are raw printed strings; our fit timers and hardware differ.
+
+| Model | Reducer | Variant | Seed | Paper (%) | Ours (%) | Paper time | Our seconds | Status | Run key | Note |
+|---|---|---|---:|---|---|---|---|---|---|---|
+| PAC | none | grouped_components | 42 | 83% / 86% / 30% / 83% | not run | 44 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| Ridge | none | grouped_components | 42 | 87% / 89% / 38% / 82% | not run | 33 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| SGD | none | grouped_components | 42 | 92% / 93% / 93% / 92% | not run | 55 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| XGBoost | none | grouped_components | 42 | 92% / 92% / 52% / 81% | not run | 32 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| LogitBoost | none | grouped_components | 42 | 92% / 92% / 52% / 82% | not run | 51 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| PaRSEL | none | grouped_components | 42 | 97% / 80% / 93% / 70% | not run | 1 min 3 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | none | grouped_true_meta | 42 | 97% / 80% / 93% / 70% | not run | 1 min 3 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner |
+| PAC | RFE | grouped_components | 42 | 89% / 90% / 43% / 90% | not run | 57 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| Ridge | RFE | grouped_components | 42 | 87% / 89% / 39% / 82% | not run | 14 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| SGD | RFE | grouped_components | 42 | 88% / 89% / 93% / 88% | not run | 7 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| XGBoost | RFE | grouped_components | 42 | 92% / 93% / 54% / 81% | not run | 12 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| LogitBoost | RFE | grouped_components | 42 | 92% / 93% / 53% / 82% | not run | 20 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| PaRSEL | RFE | grouped_components | 42 | 97% / 80% / 93% / 70% | not run | 1 min 9 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | RFE | grouped_true_meta | 42 | 97% / 80% / 93% / 70% | not run | 1 min 9 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner |
+| PAC | LDA | grouped_components | 42 | 81% / 84% / 30% / 81% | not run | 36 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| Ridge | LDA | grouped_components | 42 | 87% / 89% / 38% / 82% | not run | 16 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| SGD | LDA | grouped_components | 42 | 88% / 89% / 93% / 88% | not run | 22 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| XGBoost | LDA | grouped_components | 42 | 88% / 89% / 40% / 80% | not run | 8 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| LogitBoost | LDA | grouped_components | 42 | 87% / 89% / 39% / 81% | not run | 14 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| PaRSEL | LDA | grouped_components | 42 | 97% / 80% / 96% / 68% | not run | 1 min 7 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | LDA | grouped_true_meta | 42 | 97% / 80% / 96% / 68% | not run | 1 min 7 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner |
+| PAC | FA | grouped_components | 42 | 75% / 74% / 69% / 75% | not run | 13 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| Ridge | FA | grouped_components | 42 | 76% / 76% / 71% / 87% | not run | 9 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| SGD | FA | grouped_components | 42 | 76% / 76% / 77% / 76% | not run | 16 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| XGBoost | FA | grouped_components | 42 | 80% / 80% / 77% / 87% | not run | 17 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| LogitBoost | FA | grouped_components | 42 | 82% / 82% / 79% / 87% | not run | 11 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| PaRSEL | FA | grouped_components | 42 | 82% / 83% / 79% / 87% | not run | 1 min 3 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | FA | grouped_true_meta | 42 | 82% / 83% / 79% / 87% | not run | 1 min 3 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner |
+
+Historical and matched paper-protocol variants: [generated Table 3](generated/paper_table_03.md).
+
+### Published Table 4: current component comparison
+
+Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averaging conventions are not fully specified. Paper times are raw printed strings; our fit timers and hardware differ.
+
+| Model | Reducer | Variant | Seed | Paper (%) | Ours (%) | Paper time | Our seconds | Status | Run key | Note |
+|---|---|---|---:|---|---|---|---|---|---|---|
+| PAC | LDA | training_CV_selected | 42 | 91% / 90% / 91% / 90% | not run | 15 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; only selected candidate is test-scored |
+| Ridge | LDA | training_CV_selected | 42 | 91% / 90% / 87% / 95% | not run | 12 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; only selected candidate is test-scored |
+| SGD | LDA | training_CV_selected | 42 | 91% / 91% / 91% / 91% | not run | 10 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; only selected candidate is test-scored |
+| XGBoost | LDA | training_CV_selected | 42 | 91% / 90% / 92% / 59% | not run | 15 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; only selected candidate is test-scored |
+| LogitBoost | LDA | training_CV_selected | 42 | 91% / 91% / 90% / 92% | not run | 14 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; only selected candidate is test-scored |
+| PaRSEL | LDA | training_CV_selected | 42 | 98% / 95% / 94% / 97% | not run | 10 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner; only selected candidate is test-scored |
+
+Historical and matched paper-protocol variants: [generated Table 4](generated/paper_table_04.md).
+
+### Published Table 5: current component comparison
+
+Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averaging conventions are not fully specified. Paper times are raw printed strings; our fit timers and hardware differ.
+
+| Model | Reducer | Variant | Seed | Paper (%) | Ours (%) | Paper time | Our seconds | Status | Run key | Note |
+|---|---|---|---:|---|---|---|---|---|---|---|
+| PAC | none | grouped_components | 42 | 70% / 76% / 10% / 70% | not run | 41 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| Ridge | none | grouped_components | 42 | 76% / 80% / 30% / 78% | not run | 39 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| SGD | none | grouped_components | 42 | 68% / 70% / 45% / 62% | not run | 45sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| XGBoost | none | grouped_components | 42 | 83% / 83% / 52% / 81% | not run | 31 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| LogitBoost | none | grouped_components | 42 | 83% / 82% / 52% / 82% | not run | 55 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| PaRSEL | none | grouped_components | 42 | 97% / 80% / 97% / 68% | not run | 1 min 40 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | none | grouped_true_meta | 42 | 97% / 80% / 97% / 68% | not run | 1 min 40 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner |
+| PAC | RFE | grouped_components | 42 | 69% / 75% / 18% / 69% | not run | 19 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| Ridge | RFE | grouped_components | 42 | 85% / 87% / 34% / 75% | not run | 10 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| SGD | RFE | grouped_components | 42 | 90% / 91% / 93% / 90% | not run | 17sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| XGBoost | RFE | grouped_components | 42 | 94% / 94% / 67% / 73% | not run | 13 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| LogitBoost | RFE | grouped_components | 42 | 95% / 94% / 69% / 73% | not run | 24 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| PaRSEL | RFE | grouped_components | 42 | 97% / 80% / 99% / 67% | not run | 1 min 7 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | RFE | grouped_true_meta | 42 | 97% / 80% / 99% / 67% | not run | 1 min 7 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner |
+| PAC | LDA | grouped_components | 42 | 94% / 93% / 75% / 94% | not run | 19 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| Ridge | LDA | grouped_components | 42 | 87% / 89% / 38% / 81% | not run | 24 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| SGD | LDA | grouped_components | 42 | 90% / 91% / 93% / 90% | not run | 14sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| XGBoost | LDA | grouped_components | 42 | 92% / 90% / 99% / 18% | not run | 13 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| LogitBoost | LDA | grouped_components | 42 | 92% / 90% / 99% / 17% | not run | 16 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| PaRSEL | LDA | grouped_components | 42 | 97% / 81% / 99% / 65% | not run | 1 min 8 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | LDA | grouped_true_meta | 42 | 97% / 81% / 99% / 65% | not run | 1 min 8 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner |
+| PAC | FA | grouped_components | 42 | 49% / 33% / 10% / 50% | not run | 15 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| Ridge | FA | grouped_components | 42 | 49% / 33% / 9% / 45% | not run | 45 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| SGD | FA | grouped_components | 42 | 49% / 33% / 25% / 50% | not run | 50 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| XGBoost | FA | grouped_components | 42 | 50% / 33% / 15% / 41% | not run | 15 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| LogitBoost | FA | grouped_components | 42 | 50% / 35% / 25% / 31% | not run | 30 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code |
+| PaRSEL | FA | grouped_components | 42 | 50% / 31% / 20% / 35% | not run | 10 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | FA | grouped_true_meta | 42 | 50% / 31% / 20% / 35% | not run | 10 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner |
+
+Historical and matched paper-protocol variants: [generated Table 5](generated/paper_table_05.md).
+
+### Published Table 6: current component comparison
+
+Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averaging conventions are not fully specified. Paper times are raw printed strings; our fit timers and hardware differ.
+
+| Model | Reducer | Variant | Seed | Paper (%) | Ours (%) | Paper time | Our seconds | Status | Run key | Note |
+|---|---|---|---:|---|---|---|---|---|---|---|
+| PAC | none | grouped_components | 42 | 89% / 90% / 41% / 89% | not run | 49 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | none | grouped_components | 42 | 87% / 89% / 39% / 86% | not run | 53 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | none | grouped_components | 42 | 86% / 88% / 93% / 86% | not run | 32 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | none | grouped_components | 42 | 92% / 93% / 52% / 88% | not run | 1 min | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | none | grouped_components | 42 | 91% / 92% / 50% / 90% | not run | 37 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | none | grouped_components | 42 | 97% / 80% / 99% / 67% | not run | 1 min 19 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | none | grouped_true_meta | 42 | 97% / 80% / 99% / 67% | not run | 1 min 19 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+| PAC | RFE | grouped_components | 42 | 49% / 90% / 59% / 13% | not run | 49 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | RFE | grouped_components | 42 | 87% / 89% / 39% / 87% | not run | 10 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | RFE | grouped_components | 42 | 76% / 81% / 93% / 76% | not run | 25 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | RFE | grouped_components | 42 | 92% / 93% / 52% / 88% | not run | 28 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | RFE | grouped_components | 42 | 91% / 92% / 50% / 90% | not run | 21 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | RFE | grouped_components | 42 | 97% / 80% / 99% / 67% | not run | 1 min 3 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | RFE | grouped_true_meta | 42 | 97% / 80% / 99% / 67% | not run | 1 min 3 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+| PAC | LDA | grouped_components | 42 | 79% / 84% / 28% / 79% | not run | 12 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | LDA | grouped_components | 42 | 87% / 89% / 38% / 81% | not run | 26 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | LDA | grouped_components | 42 | 87% / 89% / 93% / 87% | not run | 23 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | LDA | grouped_components | 42 | 87% / 90% / 39% / 80% | not run | 6 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | LDA | grouped_components | 42 | 88% / 89% / 40% / 81% | not run | 18 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | LDA | grouped_components | 42 | 97% / 81% / 99% / 64% | not run | 1 min 4 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | LDA | grouped_true_meta | 42 | 97% / 81% / 99% / 64% | not run | 1 min 4 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+| PAC | FA | grouped_components | 42 | 49% / 31% / 0% / 50% | not run | 8 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | FA | grouped_components | 42 | 49% / 31% / 0% / 0% | not run | 9 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | FA | grouped_components | 42 | 50% / 33% / 25% / 50% | not run | 14 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | FA | grouped_components | 42 | 49% / 33% / 0% / 0% | not run | 14 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | FA | grouped_components | 42 | 49% / 33% / 0% / 0% | not run | 9 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | FA | grouped_components | 42 | 50% / 0% / 0% / 0% | not run | 13 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | FA | grouped_true_meta | 42 | 50% / 0% / 0% / 0% | not run | 13 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+
+Historical and matched paper-protocol variants: [generated Table 6](generated/paper_table_06.md).
+
+### Published Table 7: current component comparison
+
+Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averaging conventions are not fully specified. Paper times are raw printed strings; our fit timers and hardware differ.
+
+| Model | Reducer | Variant | Seed | Paper (%) | Ours (%) | Paper time | Our seconds | Status | Run key | Note |
+|---|---|---|---:|---|---|---|---|---|---|---|
+| PAC | none | grouped_components | 42 | 83% / 86% / 31% / 83% | not run | 59 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | none | grouped_components | 42 | 82% / 85% / 30% / 88% | not run | 43 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | none | grouped_components | 42 | 65% / 73% / 92% / 65% | not run | 41 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | none | grouped_components | 42 | 88% / 90% / 43% / 88% | not run | 1 min 4 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | none | grouped_components | 42 | 88% / 90% / 41% / 89% | not run | 56 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | none | grouped_components | 42 | 97% / 80% / 98% / 67% | not run | 1 min 18 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | none | grouped_true_meta | 42 | 97% / 80% / 98% / 67% | not run | 1 min 18 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+| PAC | RFE | grouped_components | 42 | 83% / 86% / 31% / 83% | not run | 39 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | RFE | grouped_components | 42 | 81% / 85% / 30% / 88% | not run | 10 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | RFE | grouped_components | 42 | 92% / 92% / 93% / 92% | not run | 56 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | RFE | grouped_components | 42 | 88% / 90% / 43% / 88% | not run | 56 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | RFE | grouped_components | 42 | 88% / 90% / 41% / 90% | not run | 52 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | RFE | grouped_components | 42 | 96% / 78% / 78% / 77% | not run | 1 min 8 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | RFE | grouped_true_meta | 42 | 96% / 78% / 78% / 77% | not run | 1 min 8 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+| PAC | LDA | grouped_components | 42 | 84% / 86% / 33% / 84% | not run | 7 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | LDA | grouped_components | 42 | 87% / 89% / 39% / 81% | not run | 5 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | LDA | grouped_components | 42 | 88% / 90% / 93% / 88% | not run | 14 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | LDA | grouped_components | 42 | 92% / 90% / 99% / 18% | not run | 13 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | LDA | grouped_components | 42 | 92% / 91% / 99% / 17% | not run | 9 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | LDA | grouped_components | 42 | 97% / 80% / 98% / 66% | not run | 1 min 5 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | LDA | grouped_true_meta | 42 | 97% / 80% / 98% / 66% | not run | 1 min 5 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+| PAC | FA | grouped_components | 42 | 50% / 34% / 0% / 50% | not run | 14 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | FA | grouped_components | 42 | 50% / 33% / 0% / 0% | not run | 24 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | FA | grouped_components | 42 | 50% / 33% / 25% / 50% | not run | 14 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | FA | grouped_components | 42 | 49% / 33% / 0% / 0% | not run | 15 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | FA | grouped_components | 42 | 49% / 33% / 0% / 0% | not run | 60 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | FA | grouped_components | 42 | 50% / 10% / 0% / 0% | not run | 19 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | FA | grouped_true_meta | 42 | 50% / 10% / 0% / 0% | not run | 19 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+
+Historical and matched paper-protocol variants: [generated Table 7](generated/paper_table_07.md).
+
+### Published Table 8: current component comparison
+
+Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averaging conventions are not fully specified. Paper times are raw printed strings; our fit timers and hardware differ.
+
+| Model | Reducer | Variant | Seed | Paper (%) | Ours (%) | Paper time | Our seconds | Status | Run key | Note |
+|---|---|---|---:|---|---|---|---|---|---|---|
+| PAC | none | grouped_components | 42 | 69% / 76% / 20% / 69% | not run | 39 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | none | grouped_components | 42 | 85% / 87% / 35% / 85% | not run | 41 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | none | grouped_components | 42 | 65% / 73% / 92% / 65% | not run | 1 min | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | none | grouped_components | 42 | 91% / 92% / 49% / 84% | not run | 55 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | none | grouped_components | 42 | 90% / 91% / 47% / 86% | not run | 34 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | none | grouped_components | 42 | 97% / 80% / 99% / 67% | not run | 2 min 12 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | none | grouped_true_meta | 42 | 97% / 80% / 99% / 67% | not run | 2 min 12 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+| PAC | RFE | grouped_components | 42 | 81% / 85% / 30% / 81% | not run | 41 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | RFE | grouped_components | 42 | 85% / 87% / 35% / 85% | not run | 15 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | RFE | grouped_components | 42 | 91% / 92% / 93% / 91% | not run | 7 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | RFE | grouped_components | 42 | 91% / 92% / 50% / 85% | not run | 12 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | RFE | grouped_components | 42 | 90% / 91% / 47% / 86% | not run | 21 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | RFE | grouped_components | 42 | 97% / 81% / 99% / 64% | not run | 1 min 2 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | RFE | grouped_true_meta | 42 | 97% / 81% / 99% / 64% | not run | 1 min 2 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+| PAC | LDA | grouped_components | 42 | 94% / 93% / 79% / 94% | not run | 14 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | LDA | grouped_components | 42 | 94% / 92% / 78% / 49% | not run | 29 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | LDA | grouped_components | 42 | 94% / 94% / 94% / 95% | not run | 18 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | LDA | grouped_components | 42 | 94% / 93% / 75% / 47% | not run | 6 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | LDA | grouped_components | 42 | 94% / 93% / 75% / 51% | not run | 21 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | LDA | grouped_components | 42 | 97% / 81% / 99% / 65% | not run | 1 min 5 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | LDA | grouped_true_meta | 42 | 97% / 81% / 99% / 65% | not run | 1 min 5 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+| PAC | FA | grouped_components | 42 | 48% / 32% / 0% / 50% | not run | 6 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | FA | grouped_components | 42 | 49% / 33% / 0% / 0% | not run | 14 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | FA | grouped_components | 42 | 50% / 33% / 25% / 50% | not run | 17 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | FA | grouped_components | 42 | 48% / 31% / 0% / 0% | not run | 43 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | FA | grouped_components | 42 | 49% / 33% / 0% / 0% | not run | 6 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | FA | grouped_components | 42 | 50% / 0% / 0% / 0% | not run | 12 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | FA | grouped_true_meta | 42 | 50% / 0% / 0% / 0% | not run | 12 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+
+Historical and matched paper-protocol variants: [generated Table 8](generated/paper_table_08.md).
+
+### Published Table 9: current component comparison
+
+Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averaging conventions are not fully specified. Paper times are raw printed strings; our fit timers and hardware differ.
+
+| Model | Reducer | Variant | Seed | Paper (%) | Ours (%) | Paper time | Our seconds | Status | Run key | Note |
+|---|---|---|---:|---|---|---|---|---|---|---|
+| PAC | none | grouped_components | 42 | 87% / 89% / 37% / 87% | not run | 1 min | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | none | grouped_components | 42 | 83% / 86% / 33% / 87% | not run | 56 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | none | grouped_components | 42 | 74% / 80% / 92% / 74% | not run | 49 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | none | grouped_components | 42 | 91% / 92% / 50% / 85% | not run | 1 min 5 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | none | grouped_components | 42 | 90% / 91% / 47% / 83% | not run | 1 min | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | none | grouped_components | 42 | 97% / 80% / 99% / 68% | not run | 1 min 45 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | none | grouped_true_meta | 42 | 97% / 80% / 99% / 68% | not run | 1 min 45 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+| PAC | RFE | grouped_components | 42 | 87% / 88% / 38% / 87% | not run | 27 min | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | RFE | grouped_components | 42 | 83% / 86% / 33% / 87% | not run | 5 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | RFE | grouped_components | 42 | 81% / 85% / 93% / 81% | not run | 17 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | RFE | grouped_components | 42 | 91% / 92% / 49% / 85% | not run | 12 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | RFE | grouped_components | 42 | 90% / 91% / 47% / 87% | not run | 22 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | RFE | grouped_components | 42 | 97% / 80% / 98% / 67% | not run | 1 min 15 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | RFE | grouped_true_meta | 42 | 97% / 80% / 98% / 67% | not run | 1 min 15 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+| PAC | LDA | grouped_components | 42 | 94% / 94% / 72% / 94% | not run | 22 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | LDA | grouped_components | 42 | 94% / 93% / 78% / 49% | not run | 30 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | LDA | grouped_components | 42 | 93% / 94% / 93% / 94% | not run | 15sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | LDA | grouped_components | 42 | 91% / 87% / 94% / 40% | not run | 6 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | LDA | grouped_components | 42 | 94% / 93% / 80% / 46% | not run | 15 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | LDA | grouped_components | 42 | 97% / 80% / 98% / 65% | not run | 1 min 7 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | LDA | grouped_true_meta | 42 | 97% / 80% / 98% / 65% | not run | 1 min 7 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+| PAC | FA | grouped_components | 42 | 47% / 31% / 0% / 50% | not run | 5 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | FA | grouped_components | 42 | 48% / 33% / 0% / 0% | not run | 6 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | FA | grouped_components | 42 | 49% / 33% / 25% / 50% | not run | 14 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | FA | grouped_components | 42 | 49% / 33% / 0% / 0% | not run | 15 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | FA | grouped_components | 42 | 50% / 34% / 0% / 0% | not run | 3 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | FA | grouped_components | 42 | 50% / 0% / 0% / 0% | not run | 13 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | FA | grouped_true_meta | 42 | 50% / 0% / 0% / 0% | not run | 13 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+
+Historical and matched paper-protocol variants: [generated Table 9](generated/paper_table_09.md).
+
+### Published Table 10: current component comparison
+
+Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averaging conventions are not fully specified. Paper times are raw printed strings; our fit timers and hardware differ.
+
+| Model | Reducer | Variant | Seed | Paper (%) | Ours (%) | Paper time | Our seconds | Status | Run key | Note |
+|---|---|---|---:|---|---|---|---|---|---|---|
+| PAC | none | grouped_components | 42 | 90% / 91% / 45% / 90% | not run | 53 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | none | grouped_components | 42 | 87% / 89% / 39% / 86% | not run | 39 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | none | grouped_components | 42 | 82% / 85% / 93% / 82% | not run | 59 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | none | grouped_components | 42 | 97% / 96% / 96% / 69% | not run | 1 min 2 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | none | grouped_components | 42 | 97% / 97% / 97% / 69% | not run | 49 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | none | grouped_components | 42 | 97% / 80% / 95% / 65% | not run | 1 min 43 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | none | grouped_true_meta | 42 | 97% / 80% / 95% / 65% | not run | 1 min 43 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+| PAC | RFE | grouped_components | 42 | 85% / 87% / 35% / 85% | not run | 20 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | RFE | grouped_components | 42 | 87% / 89% / 39% / 86% | not run | 6 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | RFE | grouped_components | 42 | 94% / 93% / 93% / 94% | not run | 7 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | RFE | grouped_components | 42 | 97% / 96% / 95% / 69% | not run | 17 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | RFE | grouped_components | 42 | 97% / 97% / 97% / 70% | not run | 8 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | RFE | grouped_components | 42 | 97% / 81% / 98% / 64% | not run | 1 min 18 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | RFE | grouped_true_meta | 42 | 97% / 81% / 98% / 64% | not run | 1 min 18 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+| PAC | LDA | grouped_components | 42 | 93% / 92% / 95% / 93% | not run | 9 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | LDA | grouped_components | 42 | 92% / 91% / 99% / 18% | not run | 18 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | LDA | grouped_components | 42 | 92% / 90% / 93% / 92% | not run | 13 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | LDA | grouped_components | 42 | 92% / 91% / 99% / 18% | not run | 8 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | LDA | grouped_components | 42 | 93% / 90% / 99% / 18% | not run | 4 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | LDA | grouped_components | 42 | 97% / 80% / 93% / 67% | not run | 1 min 6 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | LDA | grouped_true_meta | 42 | 97% / 80% / 93% / 67% | not run | 1 min 6 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+| PAC | FA | grouped_components | 42 | 48% / 33% / 0% / 50% | not run | 12 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | FA | grouped_components | 42 | 45% / 31% / 0% / 0% | not run | 5 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | FA | grouped_components | 42 | 50% / 35% / 25% / 50% | not run | 24 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | FA | grouped_components | 42 | 50% / 34% / 0% / 0% | not run | 15 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | FA | grouped_components | 42 | 49% / 33% / 0% / 0% | not run | 35 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | FA | grouped_components | 42 | 50% / 0% / 0% / 0% | not run | 10 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | FA | grouped_true_meta | 42 | 50% / 0% / 0% / 0% | not run | 10 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+
+Historical and matched paper-protocol variants: [generated Table 10](generated/paper_table_10.md).
+
+### Published Table 11: current component comparison
+
+Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averaging conventions are not fully specified. Paper times are raw printed strings; our fit timers and hardware differ.
+
+| Model | Reducer | Variant | Seed | Paper (%) | Ours (%) | Paper time | Our seconds | Status | Run key | Note |
+|---|---|---|---:|---|---|---|---|---|---|---|
+| PAC | none | grouped_components | 42 | 82% / 86% / 31% / 82% | not run | 43 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | none | grouped_components | 42 | 87% / 89% / 39% / 86% | not run | 54 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | none | grouped_components | 42 | 78% / 83% / 93% / 78% | not run | 1 min 2 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | none | grouped_components | 42 | 92% / 93% / 52% / 88% | not run | 55 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | none | grouped_components | 42 | 91% / 92% / 50% / 90% | not run | 49 se3c | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | none | grouped_components | 42 | 97% / 80% / 98% / 67% | not run | 1 min 19 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | none | grouped_true_meta | 42 | 97% / 80% / 98% / 67% | not run | 1 min 19 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+| PAC | RFE | grouped_components | 42 | 85% / 87% / 35% / 85% | not run | 20 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | RFE | grouped_components | 42 | 87% / 89% / 39% / 86% | not run | 6 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | RFE | grouped_components | 42 | 94% / 93% / 93% / 94% | not run | 7 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | RFE | grouped_components | 42 | 97% / 96% / 95% / 69% | not run | 17 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | RFE | grouped_components | 42 | 97% / 97% / 97% / 70% | not run | 8 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | RFE | grouped_components | 42 | 97% / 81% / 98% / 64% | not run | 1 min 18 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | RFE | grouped_true_meta | 42 | 97% / 81% / 98% / 64% | not run | 1 min 18 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+| PAC | LDA | grouped_components | 42 | 93% / 91% / 97% / 93% | not run | 9 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | LDA | grouped_components | 42 | 92% / 91% / 99% / 18% | not run | 37 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | LDA | grouped_components | 42 | 92% / 90% / 97% / 92% | not run | 23 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | LDA | grouped_components | 42 | 92% / 90% / 99% / 18% | not run | 5 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | LDA | grouped_components | 42 | 92% / 90% / 99% / 17% | not run | 18 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | LDA | grouped_components | 42 | 97% / 81% / 99% / 67% | not run | 1 min 7 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | LDA | grouped_true_meta | 42 | 97% / 81% / 99% / 67% | not run | 1 min 7 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+| PAC | FA | grouped_components | 42 | 48% / 33% / 0% / 50% | not run | 12 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| Ridge | FA | grouped_components | 42 | 45% / 31% / 0% / 0% | not run | 5 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| SGD | FA | grouped_components | 42 | 50% / 35% / 25% / 50% | not run | 24 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| XGBoost | FA | grouped_components | 42 | 50% / 34% / 0% / 0% | not run | 15 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| LogitBoost | FA | grouped_components | 42 | 49% / 33% / 0% / 0% | not run | 35 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ |
+| PaRSEL | FA | grouped_components | 42 | 50% / 0% / 0% / 0% | not run | 10 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner |
+| PaRSEL | FA | grouped_true_meta | 42 | 50% / 0% / 0% / 0% | not run | 10 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner |
+
+Historical and matched paper-protocol variants: [generated Table 11](generated/paper_table_11.md).
+
+### Published Table 12: current component comparison
+
+Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averaging conventions are not fully specified. Paper times are raw printed strings; our fit timers and hardware differ.
+
+| Model | Reducer | Variant | Seed | Paper (%) | Ours (%) | Paper time | Our seconds | Status | Run key | Note |
+|---|---|---|---:|---|---|---|---|---|---|---|
+| PAC | LDA | grouped_components | 42 | 92% / 94% / 92% / 94% | not run | 15 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; near-balanced sampling may be a no-op |
+| Ridge | LDA | grouped_components | 42 | 79% / 86% / 53% / 60% | not run | 12 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; near-balanced sampling may be a no-op |
+| SGD | LDA | grouped_components | 42 | 81% / 88% / 97% / 81% | not run | 10 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; near-balanced sampling may be a no-op |
+| XGBoost | LDA | grouped_components | 42 | 79% / 86% / 52% / 59% | not run | 15 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; near-balanced sampling may be a no-op |
+| LogitBoost | LDA | grouped_components | 42 | 79% / 86% / 54% / 60% | not run | 14 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; near-balanced sampling may be a no-op |
+| PaRSEL | LDA | grouped_components | 42 | 98% / 95% / 94% / 97% | not run | 10 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner; source size differs; near-balanced sampling may be a no-op |
+| PaRSEL | LDA | grouped_true_meta | 42 | 98% / 95% / 94% / 97% | not run | 10 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner; source size differs; near-balanced sampling may be a no-op |
+
+Historical and matched paper-protocol variants: [generated Table 12](generated/paper_table_12.md).
+<!-- GENERATED-PAPER-COMPARISON:END -->

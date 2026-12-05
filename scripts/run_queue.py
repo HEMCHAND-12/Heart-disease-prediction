@@ -21,7 +21,7 @@ import time
 import uuid
 from collections import Counter
 from contextlib import redirect_stderr, redirect_stdout
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from functools import cache
 from itertools import product
@@ -40,8 +40,8 @@ JOBS = {
     "J5": ("MWMOTE/RWOS + LDA/RFE", ()),
     "J6": ("prespecified protocol A vs C", ()),
     "J7": ("remaining eight-balancer full grid", ("J2", "J5")),
-    "J8": ("training-only tuned best configuration", ("J2", "J3", "J4", "J5", "J7")),
-    "J9": ("Pima external validation of final model", ()),
+    "J8": ("frozen grouped training-only CV search", ()),
+    "J9": ("Pima: separate diabetes_shared_features_v1 model", ()),
 }
 CLEAN_FIELDS = ("run_key", "job", "track", "dataset_variant", "model", "reducer", "status", "error",
                 "timeout_seconds", "fit_seconds", "accuracy", "roc_auc", "operating_points", "timestamp_utc")
@@ -60,6 +60,7 @@ class Cell:
     variant: str = ""
     backend: str = "component"
     reason: str = ""
+    attempt_key: str = ""
 
     @property
     def timeout(self):
@@ -67,6 +68,12 @@ class Cell:
 
     @property
     def identity(self):
+        if self.backend == "tuning":
+            from scripts.training_search import identity
+            return identity(ROOT, self.track)
+        if self.backend == "external":
+            from scripts.external_validation import identity
+            return identity(ROOT)
         if self.backend == "component":
             return (f"COMPONENT:{self.track}:{source_hash(self.track)}:{self.model}:{self.sampler}:"
                     f"{self.reducer}:{self.meta}:{','.join(self.bases)}:seed{self.seed}")
@@ -75,9 +82,15 @@ class Cell:
         return f"QUEUE_CLEAN:{source_hash(self.track)}:{self.variant}:{self.model}:{self.reducer}"
 
     def key(self, retry=None):
-        return self.identity + ":" + (retry or {"component": "components_v1", "protocol": "v2", "clean": "grouped_clean_v1"}.get(self.backend, "v1"))
+        return self.identity + ":" + (retry or {"component": "components_v1", "protocol": "v2", "clean": "grouped_clean_v1", "tuning": "search_v1", "external": "shared_v1"}.get(self.backend, "v1"))
 
     def describe(self):
+        if self.backend == "tuning":
+            from scripts.training_search import load_config
+            config, _ = load_config()
+            return f"{self.track} {config['id']} candidates={len(config['candidates'])} CV_fits={config['budget']['cv_fits_per_track']} selection={config['selection_metric']} seed={config['seed']}"
+        if self.backend == "external":
+            return "diabetes_shared_features_v1: age/BMI/glucose LogisticRegression; native Pima external evaluation"
         return f"{self.track} {self.variant or 'grouped'} {self.sampler} {self.reducer} {self.model} meta={self.meta} bases={','.join(self.bases)} seed={self.seed}"
 
 
@@ -116,30 +129,34 @@ def plan():
     for track, sampler, reducer, model in product(("diabetes", "heart"), SAMPLERS, ("none", "RFE", "LDA", "FA"), (*BASES, "PaRSEL")):
         cells.append(Cell("J7", track, model=model, sampler=sampler, reducer=reducer))
     for track in ("diabetes", "heart"):
-        cells.append(Cell("J8", track, backend="blocked", reason="No validated grouped training-CV search/selection implementation or frozen search budget; test-ledger ranking is forbidden."))
-    cells.append(Cell("J9", "diabetes", backend="blocked", reason="Pima lacks required final-model predictors (including HbA1c); direct validation of the saved final model is incompatible. A prespecified reduced-feature model and external-data audit are required."))
+        cells.append(Cell("J8", track, backend="tuning"))
+    cells.append(Cell("J9", "diabetes", model="diabetes_shared_features_v1", sampler="none", backend="external"))
     return cells
 
 
 def ledger_path(cell):
-    names = {"component": "component_experiments.csv", "protocol": "paper_protocol_replication.csv", "clean": "queue_results.csv"}
+    names = {"component": "component_experiments.csv", "protocol": "paper_protocol_replication.csv", "clean": "queue_results.csv", "tuning": "tuning_results.csv", "external": "external_validation.csv"}
     return ROOT / "results" / names[cell.backend]
 
 
 def marker_path(cell, retry=None):
-    directories = {"component": "component_attempts", "protocol": "paper_protocol_attempts", "clean": "queue_attempts"}
+    directories = {"component": "component_attempts", "protocol": "paper_protocol_attempts", "clean": "queue_attempts", "tuning": "tuning_final_attempts", "external": "external_attempts"}
     return ROOT / "results" / directories[cell.backend] / (hashlib.sha256(cell.key(retry).encode()).hexdigest() + ".json")
 
 
 class Evidence:
     def __init__(self):
         self.by_backend = {kind: rows(ROOT / "results" / name) for kind, name in (
-            ("component", "component_experiments.csv"), ("protocol", "paper_protocol_replication.csv"), ("clean", "queue_results.csv"))}
+            ("component", "component_experiments.csv"), ("protocol", "paper_protocol_replication.csv"), ("clean", "queue_results.csv"),
+            ("tuning", "tuning_results.csv"), ("external", "external_validation.csv"))}
         self.old_clean = rows(ROOT / "results" / "heart_clean_v2.csv")
 
     def state(self, cell, retry=None):
         if cell.reason:
             return "blocked", cell.reason
+        if cell.backend == "tuning":
+            from scripts.training_search import workflow_state
+            return workflow_state(ROOT, cell.track, retry)
         if cell.backend == "clean":
             matching = [r for r in self.old_clean if (r.get("dataset_version"), r.get("model"), r.get("reducer")) == (cell.variant, cell.model, cell.reducer)]
             if any(r.get("status") in ("ok", "failed") and r.get("record_type") in ("test_evaluation", "test_attempt_terminal") for r in matching):
@@ -149,6 +166,11 @@ class Evidence:
         for row in self.by_backend[cell.backend]:
             if row.get("run_key", "").rsplit(":", 1)[0] == cell.identity and row.get("status") in ("ok", "failed"):
                 return "done", f"terminal {row['status']}: {row['run_key']}"
+        if cell.backend == "external":
+            from scripts.external_validation import readiness
+            reason = readiness(ROOT)
+            if reason:
+                return "blocked", reason
         # Consider all version markers, not just the requested default key.
         directory = marker_path(cell, retry).parent
         if directory.exists():
@@ -302,7 +324,7 @@ def native_row(cell, retry=None):
     variant = f"audited_v2_{cell.track}_{cell.variant}" if cell.backend == "protocol" else cell.variant
     protocol = "paper_random_reduce_first" if cell.variant == "A_literal_reduce_first" else "fully_group_safe"
     provenance = "re-implementation, not reference code" if cell.sampler.endswith("_reimplementation") else "package implementation"
-    return {"run_id": uuid.uuid4().hex, "run_key": cell.key(retry), "timestamp_utc": now(), "track": cell.track,
+    row = {"run_id": uuid.uuid4().hex, "run_key": cell.key(retry), "timestamp_utc": now(), "track": cell.track,
             "suite": f"queue:{cell.job}", "version": retry or "components_v1", "source_sha256": source_hash(cell.track),
             "code_sha256": code_hash, "sampler_implementation": provenance,
             "model": cell.model, "sampler": cell.sampler, "meta": cell.meta, "bases": json.dumps(cell.bases),
@@ -311,6 +333,12 @@ def native_row(cell, retry=None):
             "protocol_label": "paper protocol - not a valid generalisation estimate" if cell.backend == "protocol" and protocol == "paper_random_reduce_first" else "grouped training-only evaluation",
             "reducer_scope": "full_data_leaky" if protocol == "paper_random_reduce_first" else "train_only",
             "job": cell.job, "status": "started", "error": ""}
+    if cell.backend == "external":
+        from scripts.external_validation import load_config
+        config, digest = load_config()
+        row.update(meta="none", bases="[]", sampler_implementation="no sampling", config_sha256=digest,
+                   feature_names=json.dumps(config["features"]), threshold=config["threshold"], measurement_warning=config["measurement_warning"])
+    return row
 
 
 def _clean_score(cell):
@@ -357,6 +385,9 @@ def _execute(cell, log_path, calibration=False):
             raise ValueError("Source changed after queue planning")
         if cell.backend == "clean":
             return _clean_score(cell)
+        if cell.backend == "external":
+            from scripts.external_validation import evaluate
+            return evaluate(ROOT, cell.attempt_key)
         frame, features, target = load_diabetes() if cell.track == "diabetes" else load_heart(False)
         X, y = frame[features], frame[target].to_numpy(dtype=int)
         protocol = "paper_random_reduce_first" if cell.variant == "A_literal_reduce_first" else "fully_group_safe"
@@ -388,6 +419,10 @@ def persist(cell, row):
     elif cell.backend == "protocol":
         from scripts.paper_protocol_replication import FIELDS
         fields = FIELDS
+    elif cell.backend == "external":
+        from scripts.external_validation import FIELDS
+        row["identity"] = row["run_key"].rsplit(":", 1)[0]
+        fields = FIELDS
     else:
         fields = CLEAN_FIELDS
     append_csv(ledger_path(cell), fields, row)
@@ -405,6 +440,7 @@ def display(cells, retry=None, dry=False):
         if not group:
             continue
         counts, subtotal, missing = Counter(), 0.0, 0
+        blocked_reasons = set()
         for cell in group:
             state, reason = evidence.state(cell, retry)
             shared = cell.identity in seen and not cell.reason
@@ -413,6 +449,8 @@ def display(cells, retry=None, dry=False):
             seen.add(cell.identity)
             seconds, source = estimate(cell)
             counts[state] += 1
+            if state == "blocked":
+                blocked_reasons.add(reason)
             if state == "pending":
                 if seconds is None:
                     missing += 1
@@ -424,17 +462,16 @@ def display(cells, retry=None, dry=False):
                     command += f" --retry-version {retry}"
                 print(f"{state.upper()} {job} {cell.describe()} | estimate={seconds if seconds is not None else 'unknown'} s ({source}) | {reason}")
                 if state == "pending":
-                    print(f"  RUN CELL {cell.key(retry)}; hard cap={cell.timeout}s; ledger={ledger_path(cell)}; job command: {command}")
+                    cap = "per CV/final fit: 600/1800s" if cell.backend == "tuning" else f"{cell.timeout}s"
+                    print(f"  RUN CELL {cell.key(retry)}; hard cap={cap}; ledger={ledger_path(cell)}; job command: {command}")
         total += subtotal
         unknown += missing
         eta = f"{subtotal:.3f}s" if not missing else f"unknown ({missing} untimed; known subtotal {subtotal:.3f}s)"
         if counts["blocked"] and not counts["pending"]:
             eta = "unknown (blocked; not executable)"
         print(f"{job}: {title} | {dict(counts)} | remaining ETA={eta} | dependencies={','.join(dependencies) or 'none'}")
-        if any(c.reason for c in group):
-            for cell in group:
-                if cell.reason:
-                    print(f"  BLOCKED {cell.track}: {cell.reason}")
+        for reason in sorted(blocked_reasons):
+            print(f"  BLOCKED: {reason}")
     print(f"Total remaining ETA: {'unknown' if unknown else f'{total:.3f}s'}; known subtotal={total:.3f}s; untimed unique cells={unknown}. Blocked jobs are excluded, not complete.")
 
 
@@ -459,6 +496,16 @@ def run(cells, retry=None, stop_on_error=False):
                     log(f"{cell.job} {state.upper()} {cell.describe()} | {reason}")
                     incomplete |= state == "blocked"
                     continue
+                if cell.backend == "tuning":
+                    from scripts.training_search import run as run_search
+                    log(f"START {cell.job} {cell.key(retry)} frozen training-CV workflow")
+                    with log_path.open("a", buffering=1) as stream, redirect_stdout(stream), redirect_stderr(stream):
+                        code = run_search(ROOT, cell.track, retry, stop_on_error, expected_identity=cell.identity)
+                    log(f"END {cell.job} exit={code}; per-fold/final checkpoints retained")
+                    incomplete |= code != 0
+                    if code == 1 and stop_on_error:
+                        return 1
+                    continue
                 # Dependency order means those jobs run earlier when selected;
                 # --only may run an independent comparison without the full grid.
                 row = native_row(cell, retry)
@@ -469,7 +516,8 @@ def run(cells, retry=None, stop_on_error=False):
                 log(f"START {cell.job} {row['run_key']} timeout={cell.timeout}s | {row['protocol_label']}")
                 started = time.perf_counter()
                 try:
-                    result = run_with_hard_timeout(_execute, cell, log_path, timeout_seconds=cell.timeout)
+                    execution_cell = replace(cell, attempt_key=row["run_key"]) if cell.backend == "external" else cell
+                    result = run_with_hard_timeout(_execute, execution_cell, log_path, timeout_seconds=cell.timeout)
                     row.update(result, status="ok", fit_seconds=time.perf_counter() - started)
                 except KeyboardInterrupt:
                     log(f"INTERRUPTED {row['run_key']}; child killed; marker preserved; use a NEW retry version")
@@ -487,7 +535,21 @@ def run(cells, retry=None, stop_on_error=False):
             return 130
         finally:
             signal.signal(signal.SIGTERM, previous)
+            refresh_outputs(log)
     return 2 if incomplete else 0
+
+
+def refresh_outputs(log=print):
+    """Refresh evidence after execution, never reinterpret report failure as fit failure."""
+    if not (ROOT / "docs" / "final_report.md").exists() or not (ROOT / "configs" / "paper_tables_3_12.json").exists():
+        return  # scratch mechanics tests do not have a report tree
+    try:
+        from scripts.paper_comparison import write_outputs
+        from scripts.refresh_reports import refresh
+        refresh(ROOT, write_outputs(ROOT))
+        log("Evidence tables, report, heart review and HTML slides refreshed from ledgers")
+    except Exception as error:  # noqa: BLE001 — preserve terminal scores if packaging fails
+        log(f"REPORT REFRESH FAILED (fit rows preserved; rerun paper_comparison --refresh): {error}")
 
 
 def smoke(scratch):
@@ -522,7 +584,7 @@ def _smoke_fit():
 
 def calibrate(cell):
     from scripts.hard_timeout import failure_reason, run_with_hard_timeout
-    if cell.reason or cell.backend == "clean":
+    if cell.reason or cell.backend not in ("component", "protocol"):
         raise ValueError("Calibrate a runnable component/protocol cell; clean timings already exist")
     path = ROOT / "logs" / f"queue_{now()[:10]}.log"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -581,7 +643,7 @@ def main(argv=None):
             print(f"Queue owner: {'running' if live else 'not running'}; recorded PID={pid}; lock={lock}")
         except (OSError, ValueError, AttributeError):
             print(f"Queue lock metadata unavailable/being updated: {lock}")
-        for name in ("heart_clean_v2", "component_experiments", "paper_protocol_replication", "queue_results"):
+        for name in ("heart_clean_v2", "component_experiments", "paper_protocol_replication", "queue_results", "tuning_cv", "tuning_results", "external_validation"):
             recorded = rows(ROOT / "results" / f"{name}.csv")
             failures = sum(r.get("status") == "failed" and "timeout" in r.get("error", "").lower() for r in recorded)
             print(f"Ledger {name}: rows={len(recorded)} statuses={dict(Counter(r.get('status', '') for r in recorded))}; timeout rows={failures}")

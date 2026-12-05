@@ -168,7 +168,9 @@ def test_overlapping_jobs_have_one_logical_identity(scratch):
     assert len(j2 & j3) == 2
     grid = {c.identity for c in cells if c.job == "J7"}
     assert len(grid) == 320 and j2 <= grid
-    assert len([c for c in cells if c.reason]) == 3
+    assert len([c for c in cells if c.backend == "tuning"]) == 2
+    assert all(queue.Evidence().state(c)[0] == "pending" for c in cells if c.backend == "tuning")
+    assert queue.Evidence().state(next(c for c in cells if c.backend == "external"))[0] == "blocked"
 
 
 def test_timing_only_uses_matching_saved_evidence(scratch):
@@ -286,3 +288,20 @@ def test_incomplete_csv_tail_is_preserved_and_never_appended(scratch):
     with pytest.raises(ValueError, match="incomplete CSV tail"):
         queue.append_csv(path, ("run_key", "status"), {"run_key": "next", "status": "ok"})
     assert path.read_bytes() == original
+
+
+def test_j8_delegates_checkpointed_workflow_without_a_whole_search_timeout(scratch, monkeypatch):
+    from scripts import hard_timeout, training_search
+    cell = next(c for c in queue.plan() if c.job == "J8")
+    calls = []
+
+    def workflow(root, track, retry, stop, expected_identity):
+        assert json.loads((root / "logs" / "queue.lock").read_text())["pid"] == os.getpid()
+        assert expected_identity == cell.identity and stop
+        calls.append(track)
+        return 0
+
+    monkeypatch.setattr(training_search, "run", workflow)
+    monkeypatch.setattr(hard_timeout, "run_with_hard_timeout", lambda *args, **kwargs: pytest.fail("the entire CV search must not share one fit timeout"))
+    assert queue.run([cell], stop_on_error=True) == 0
+    assert calls == ["diabetes"]
