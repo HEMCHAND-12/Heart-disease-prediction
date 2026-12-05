@@ -19,7 +19,13 @@ from pathlib import Path
 
 from scripts.components import SAMPLERS, sampler_provenance
 from scripts.hard_timeout import failure_reason, run_with_hard_timeout
-from scripts.paper_protocol_replication import _fit_score, _indices, load_diabetes, load_heart
+from scripts.paper_protocol_replication import (
+    _fit_score,
+    _indices,
+    _overlap_count,
+    load_diabetes,
+    load_heart,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 LEDGER = ROOT / "results" / "component_experiments.csv"
@@ -27,6 +33,7 @@ ATTEMPTS = ROOT / "results" / "component_attempts"
 BASES = ["PAC", "Ridge", "SGD", "XGBoost"]
 FIELDS = ["run_key", "timestamp_utc", "track", "suite", "version", "source_sha256", "code_sha256",
           "model", "sampler", "sampler_implementation", "meta", "bases", "reducer", "seed", "timeout_seconds", "status", "error",
+          "split_protocol", "test_predictor_overlap_rows",
           "train_rows", "test_rows", "encoded_feature_count", "reduced_feature_count", "class_counts_before",
           "class_counts_after", "accuracy", "precision", "recall", "f1_binary", "f1_weighted", "roc_auc",
           "tn", "fp", "fn", "tp", "fit_seconds"]
@@ -121,13 +128,16 @@ def main(argv=None):
             if any(r["run_key"] == key for r in existing):
                 continue
             if any(r["run_key"].rsplit(":", 1)[0] == identity and r["status"] == "ok"
-                   and r["code_sha256"] == code_digest() for r in existing):
+                   for r in existing):
                 continue
             row = {"run_key": key, "timestamp_utc": datetime.now(UTC).isoformat(), "track": track,
                        "suite": args.suite, "version": args.version, "source_sha256": source_hash, "code_sha256": code_digest(),
                        "model": model, "sampler": sampler, "reducer": reducer, "meta": meta, "bases": json.dumps(bases),
                        "sampler_implementation": sampler_provenance(sampler),
+                       "split_protocol": "fully_group_safe", "test_predictor_overlap_rows": _overlap_count(X, train, test),
                        "seed": 42, "timeout_seconds": 1800 if model == "PaRSEL" else 600, "status": "started", "error": ""}
+            if row["test_predictor_overlap_rows"]:
+                raise ValueError("Grouped component split has overlapping predictors")
             if not claim(row):
                 print(f"Blocked existing attempt: {key}", flush=True)
                 continue

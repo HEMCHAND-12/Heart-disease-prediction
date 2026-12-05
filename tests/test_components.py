@@ -214,6 +214,7 @@ def test_component_execution_guard_and_shared_comparator_on_synthetic_data(tmp_p
 
     monkeypatch.setattr(runner, "run_with_hard_timeout", bounded_fit)
     runner.main(["--suite", "prowras-lda", "--track", "diabetes", "--execute"])
+    monkeypatch.setattr(runner, "code_digest", lambda: "different-code-with-same-configuration")
     runner.main(["--suite", "prowras-lda", "--track", "diabetes", "--execute", "--version", "new_version"])
     assert fitted == ["LogitBoost_surrogate"]
     runner.main(["--suite", "true-logitboost", "--track", "diabetes", "--execute"])

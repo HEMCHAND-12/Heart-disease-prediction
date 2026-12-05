@@ -41,3 +41,7 @@ LightGBM uses 100 estimators, learning rate 0.05, 15 leaves, deterministic colum
 ## Future evaluation commands
 
 `scripts/component_experiments.py` is plan-only by default. `--execute` enables a separate append-only component ledger and durable per-key attempt markers. It uses grouped outer/OOF splits and fold-local preprocessing/reduction/sampling through corrected C. Fixed estimator decisions are used; no test threshold search is added. The surrogate ProWRAS/LDA comparator has the same identity across suites, preventing duplicate scoring. Before/after class counts, timeout, source hash and code hash are recorded. Interrupted keys remain blocked; explicit version changes recover unscored attempts. No component experiment was executed in this code-only pass. Search/tuning, external validation and publication packaging remain separate unfinished master-task work.
+
+### Once-only guard follow-up
+
+Successful component identities now remain blocked from repeat scoring even when the code digest changes. A recovery version is limited to unscored attempts. Regression tests exercise both a version change and a code-hash change. Future component rows also explicitly record `split_protocol` and the measured predictor-overlap count before fitting. No component ledger existed at this schema change, and no historical row was rewritten.

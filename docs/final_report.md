@@ -719,17 +719,42 @@ rows, and the duplicate-key anomaly is recorded in the ledger audit.
 
 **paper protocol - not a valid generalisation estimate**. Legacy A/B/C labels do not match the master task. Legacy A uses random row splits and train-only reduction; B uses group splits and full-data reduction; C uses random row splits and full-data reduction. Preserve these meanings and run keys.
 
-Legacy grid: **59/1,152** recorded rows. Corrected audited_v2 grid: **6/1,152** recorded rows. These are separate grids; rows are not combined to claim completion.
+Legacy grid: **59/1,152** recorded rows. Corrected audited_v2 grid: **59/1,152** recorded rows. These are separate grids; rows are not combined to claim completion.
 
 Corrected A_literal_reduce_first uses full-data reduction and a random row split. B_random_train_only fits reduction on training rows but permits duplicate overlap across the outer random split. C_fully_group_safe uses grouped outer and OOF partitions, with preprocessing, reduction and sampling fitted inside OOF training folds. Only C is intended as the fully leakage-free protocol. All sampling is training-only. No-reduction A has no fitted reducer to leak. Scores remain uncalibrated.
 
 | Grid | Track | Protocol | Status | Recorded rows |
 |---|---|---|---|---:|
 | legacy | diabetes | paper_protocol_leaky_diabetes_paper_random_split | ok | 59 |
-| audited_v2 | diabetes | audited_v2_diabetes_A_literal_reduce_first | ok | 5 |
+| audited_v2 | diabetes | audited_v2_diabetes_A_literal_reduce_first | ok | 58 |
 | audited_v2 | heart | audited_v2_heart_A_literal_reduce_first | ok | 1 |
 
-A-versus-C gap: **not yet established**. The matched corrected fixed PaRSEL + ROS + LDA cells have not all been evaluated. No missing result or gap is inferred from the legacy labels. See `docs/RUNBOOK.md` for exact resume commands. An incomplete grid remains a verifier failure.
+## Ledger evidence and protocol coverage
+
+Coverage counts logical configurations, not raw rows or operating thresholds. The two protocol grids are separate. Duplicate configurations remain visible and prevent completion certification.
+
+| Grid | Raw rows | Terminal cells | Expected | Missing | Duplicate configurations | Duplicate keys | Unexpected cells | Terminal coverage complete |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| legacy | 59 | 59 | 1152 | 1093 | 0 | 0 | 0 | no |
+| audited_v2 | 59 | 59 | 1152 | 1093 | 0 | 0 | 0 | no |
+
+### Prespecified PaRSEL + ROS + LDA comparisons
+
+**paper protocol - not a valid generalisation estimate** applies to A. Gaps are A minus C on the same track and seed, never a comparison of test-selected maxima.
+
+| Track | Seed | Status | Accuracy gap A−C | ROC-AUC gap A−C | Evidence |
+|---|---:|---|---:|---:|---|
+| diabetes | 42 | pending | — | — | missing matched A/C cells |
+| diabetes | 0 | pending | — | — | missing matched A/C cells |
+| diabetes | 1 | pending | — | — | missing matched A/C cells |
+| diabetes | 2 | pending | — | — | missing matched A/C cells |
+| heart | 42 | pending | — | — | missing matched A/C cells |
+
+### Component evaluation ledger
+
+No component evaluation rows are recorded. Synthetic unit tests are not project performance results.
+
+See `docs/RUNBOOK.md` for resume commands. Incomplete grids remain verifier failures.
 
 <!-- PAPER-PROTOCOL-REPLICATION:END -->
 

@@ -126,6 +126,23 @@ PYTHONPATH=. .venv/bin/python scripts/master_audit.py
 PYTHONPATH=. .venv/bin/python scripts/verify_report_numbers.py
 ```
 
-Component results go to `results/component_experiments.csv`; durable JSON attempts to `results/component_attempts/`. The marker precedes all fitting. Result rows retain code/source hashes, sampler provenance in their name, base/meta definitions, class counts, timeout and terminal errors. A marker with no terminal row blocks that exact key. Recovery uses a new explicit `--version components_recovery_YYYYMMDD` after inspecting the marker; never erase it. The same successful identity/code cannot be rescored by merely changing version. Do not retry in a loop if the execution host kills fits. Preserve logs and report incompleteness.
+Component results go to `results/component_experiments.csv`; durable JSON attempts to `results/component_attempts/`. The marker precedes all fitting. Result rows retain code/source hashes, sampler provenance in their name, base/meta definitions, class counts, timeout and terminal errors. A marker with no terminal row blocks that exact key. Recovery uses a new explicit `--version components_recovery_YYYYMMDD` after inspecting the marker; never erase it. A successful configuration identity cannot be rescored by changing version or code hash. Recovery versions are for unscored attempts; genuinely different model configurations need distinct explicit identities. Do not retry in a loop if the execution host kills fits. Preserve logs and report incompleteness.
 
 The existing complete-grid report renderer and verifier still expect the legacy grid; full corrected-grid and component-grid report integration is unfinished. `--allow-partial` publishes explicit incompleteness without waiving verifier checks. Training-CV hyperparameter tuning, E8 external validation, saved heart-pipeline cleaning options and final packaging remain unfinished master-task work. No new model performance is claimed by this code-and-test checkpoint.
+
+## Code-only follow-up — 2026-12-05
+
+No long runs were launched. `scripts/grouped_heart.py` adds the opt-in `GroupSafeHeartPaRSEL` class: raw identical predictor tuples stay together in every OOF partition, and the inherited preprocessor, reducer and sampler fit within each training fold. It rejects missing group predictors and folds lacking either class. The historical HeartPaRSEL split policy, saved model, thresholds and ledgers remain unchanged. No new grouped-stack result or deployment is claimed. Future training must use an explicitly new estimator/run identity; do not relabel clean_v2 scores.
+
+Read-only evidence reporting now counts unique expected configurations, flags duplicate versions and unexpected cells, and calculates the fixed PaRSEL/ROS/LDA A-minus-C comparison only from unique matched successful rows with valid C provenance and finite metrics. Raw row counts remain visible. Failed rows count as terminal coverage, not successful experiments. Component results are reported separately and never fill protocol cells.
+
+```bash
+.venv/bin/python -m pytest -q tests/test_grouped_heart.py tests/test_evidence_report.py tests/test_master_audit.py
+PYTHONPATH=. .venv/bin/python scripts/evidence_report.py --output docs/evidence_status.md
+PYTHONPATH=. .venv/bin/python scripts/paper_protocol_report.py --allow-partial
+PYTHONPATH=. .venv/bin/python scripts/master_audit.py
+```
+
+The audit now includes component attempt markers even when no component result CSV exists, and reports malformed markers instead of treating them as successful or deleting them. Existing report-number verification remains strict about the legacy duplicate ledger and incomplete grid. [Current evidence status](evidence_status.md) contains ledger-derived counts and pending comparisons; it is not a completion claim.
+
+Follow-up verification: 88 tests passed; targeted Ruff checks passed. The report-number verifier still checks 143 existing values and reports the preserved 68 duplicate legacy clean_v1 run-key rows and incomplete legacy grid. No benchmark ledger or saved production model was rewritten.

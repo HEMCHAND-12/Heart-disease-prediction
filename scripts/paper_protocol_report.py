@@ -6,6 +6,7 @@ import argparse
 
 import pandas as pd
 
+from scripts.evidence_report import read_rows, render
 from scripts.run_experiments import RESULTS
 
 PAPER_RESULTS = RESULTS / "paper_protocol_replication.csv"
@@ -117,9 +118,9 @@ def render_section() -> str:
     pieces = [
         "## Paper-protocol replication",
         "",
-        "This isolated experiment intentionally follows the paper's reducer-before-split ordering in variants B and C. Those rows are **inflated by design and are not headline results**; they never informed the final models, thresholds, or demo. Main-result leakage checks remain unchanged. Variant A is a plain stratified row split with train-fitted preprocessing/reduction. B fits preprocessing and the reducer on all rows before a predictor-grouped holdout, isolating the reducer-order departure. C combines full-data reduction with the plain random split. All samplers touch training rows only. The selected reporting cell is fixed in advance as PaRSEL + ROS + LDA; it is not picked by test performance. The full grid, including all standalones and weighted F1, is in `results/paper_protocol_replication.csv`.",
+        "This isolated experiment intentionally follows the paper's reducer-before-split ordering in variants B and C. Those rows **may be biased and are not valid generalisation estimates**; they never informed the final models, thresholds, or demo. Main-result leakage checks remain unchanged. Variant A is a plain stratified row split with train-fitted preprocessing/reduction. B fits preprocessing and the reducer on all rows before a predictor-grouped holdout, isolating the reducer-order departure. C combines full-data reduction with the plain random split. All samplers touch training rows only. The selected reporting cell is fixed in advance as PaRSEL + ROS + LDA; it is not picked by test performance. The full grid, including all standalones and weighted F1, is in `results/paper_protocol_replication.csv`.",
         "",
-        "The optional canonical `logitboost` and `smote-variants`/`metric-learn` installs were skipped because this run authorized no package installation. They are absent from the environment, and no canonical learner or specialized sampler is silently substituted under their names.",
+        "This historical protocol grid uses the documented LogitBoost-style surrogate and ROS/SMOTE/ADASYN. The separately implemented true LogitBoost and explicit sampler reimplementations do not retroactively change these rows. Current component availability and limitations are documented in `docs/component_implementations.md`.",
         "",
         "### Diabetes track",
         "",
@@ -146,7 +147,7 @@ def render_section() -> str:
     pieces.extend([
         "### Heart track",
         "",
-        "The source has 70,000 rows, and ROS/SMOTE/ADASYN remain no-ops because its training classes are within the established 1% balance tolerance. The paper's 98/94/97/95 Table 12 cell used ProWRAS + LDA; ProWRAS remains unavailable, so these are reducer/model protocol comparisons and not a configuration-matched reproduction. The cleaning sensitivity removes duplicate predictor/label rows (ignoring ID) and applies the documented plausibility limits before splitting.",
+        "The source has 70,000 rows, and ROS/SMOTE/ADASYN remain no-ops because its training classes are within the established 1% balance tolerance. The paper's 98/94/97/95 Table 12 cell used ProWRAS + LDA; ProWRAS was not evaluated in this historical protocol grid, so these are reducer/model protocol comparisons and not a configuration-matched reproduction. The project ProWRAS reimplementation belongs to separate component configurations. The cleaning sensitivity removes duplicate predictor/label rows (ignoring ID) and applies the documented plausibility limits before splitting.",
         "",
         "**Table 25. Heart paper-protocol replication, fixed PaRSEL + ROS + LDA cell. Confusion order: TN, FP, FN, TP.**",
         "",
@@ -197,9 +198,8 @@ def render_partial_section() -> str:
     for grid_name, subset in (("legacy", legacy), ("audited_v2", audited)):
         for (track, variant, status), group in subset.groupby(["track", "dataset_variant", "status"]):
             pieces.append(f"| {grid_name} | {track} | {variant} | {status} | {len(group)} |")
-    pieces += ["", ("A-versus-C gap: **not yet established**. The matched corrected fixed PaRSEL + ROS + LDA cells "
-               "have not all been evaluated. No missing result or gap is inferred from the legacy labels. "
-               "See `docs/RUNBOOK.md` for exact resume commands. An incomplete grid remains a verifier failure.")]
+    pieces += ["", render(frame.to_dict("records"), read_rows(RESULTS / "component_experiments.csv")), "",
+               "See `docs/RUNBOOK.md` for resume commands. Incomplete grids remain verifier failures."]
     return "\n".join(pieces)
 
 

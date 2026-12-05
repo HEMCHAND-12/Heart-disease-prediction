@@ -221,12 +221,15 @@ class HeartPaRSEL:
         self.sampler_name = sampler_name
         self.seed = seed
 
+    def _folds(self, X: pd.DataFrame, y: np.ndarray):
+        """Historical split policy; opt-in subclasses may supply grouped folds."""
+        return StratifiedKFold(5, shuffle=True, random_state=self.seed).split(X, y)
+
     def fit(self, X: pd.DataFrame, y: pd.Series):
         y_arr = y.to_numpy(dtype=int)
-        cv = StratifiedKFold(5, shuffle=True, random_state=self.seed)
         self.oof_ = np.zeros((len(y_arr), 4), dtype=float)
         self.fold_fit_seconds_ = 0.0
-        for fit_idx, val_idx in cv.split(X, y_arr):
+        for fit_idx, val_idx in self._folds(X, y_arr):
             start = time.perf_counter()
             pp = HeartPreprocessor()
             x_fit = pp.fit_transform(X.iloc[fit_idx])

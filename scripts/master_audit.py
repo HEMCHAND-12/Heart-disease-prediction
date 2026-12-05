@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LEDGERS = ("all_runs", "extension_results", "heart_experiments", "heart_clean_v1",
-           "heart_clean_v2", "paper_protocol_replication")
+           "heart_clean_v2", "paper_protocol_replication", "component_experiments")
 
 
 def audit() -> dict:
@@ -33,14 +33,31 @@ def audit() -> dict:
             "duplicate_run_keys": sum(n - 1 for n in Counter(r.get("run_key") for r in rows).values() if n > 1),
             "unresolved_attempts": blocked,
         }
-    attempts = ROOT / "results" / "paper_protocol_attempts"
-    if attempts.exists():
-        with (ROOT / "results" / "paper_protocol_replication.csv").open() as stream:
-            completed = {r["run_key"] for r in csv.DictReader(stream)}
-        result["paper_protocol_unresolved_markers"] = [
-            data["run_key"] for p in sorted(attempts.glob("*.json"))
-            if (data := json.loads(p.read_text()))["run_key"] not in completed
-        ]
+    for name, directory, ledger in (
+        ("paper_protocol", "paper_protocol_attempts", "paper_protocol_replication"),
+        ("component", "component_attempts", "component_experiments"),
+    ):
+        attempts = ROOT / "results" / directory
+        if not attempts.exists():
+            continue
+        completed = set()
+        path = ROOT / "results" / f"{ledger}.csv"
+        if path.exists():
+            with path.open(newline="") as stream:
+                completed = {r["run_key"] for r in csv.DictReader(stream)}
+        unresolved, errors = [], []
+        for marker in sorted(attempts.glob("*.json")):
+            try:
+                key = json.loads(marker.read_text())["run_key"]
+                if not isinstance(key, str) or not key:
+                    raise ValueError("run_key must be a nonempty string")
+                if key not in completed:
+                    unresolved.append(key)
+            except (ValueError, KeyError, TypeError, OSError) as error:
+                errors.append({"path": str(marker), "error": str(error)})
+        result[f"{name}_unresolved_markers"] = unresolved
+        if errors:
+            result[f"{name}_marker_errors"] = errors
     return result
 
 
