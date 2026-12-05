@@ -168,7 +168,7 @@ def write_outputs(root=ROOT, catalog_path=None):
     for table in range(3, 13):
         selected = [r for r in records if r["paper_table"] == table]
         with (output / f"paper_table_{table:02}.csv").open("w", newline="") as stream:
-            writer = csv.DictWriter(stream, fieldnames=FIELDS)
+            writer = csv.DictWriter(stream, fieldnames=FIELDS, lineterminator="\n")
             writer.writeheader(); writer.writerows(selected)
         (output / f"paper_table_{table:02}.md").write_text(f"# Paper Table {table}: evidence comparison\n\n" + markdown(selected) + "\n")
     summary = {"paper_source_sha256": catalog["source_sha256"], "rows": records,
