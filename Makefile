@@ -1,6 +1,8 @@
 PYTHON ?= .venv/bin/python
+QUEUE_ARGS ?=
 
 .PHONY: all baseline experiments report status test heart-split heart-paper heart-final paper-protocol
+.PHONY: queue queue-list queue-status
 
 all: baseline experiments
 
@@ -31,3 +33,12 @@ heart-final:
 
 paper-protocol:
 	$(PYTHON) -m scripts.paper_protocol_replication both
+
+queue:
+	$(PYTHON) -m scripts.run_queue --run $(QUEUE_ARGS)
+
+queue-list:
+	$(PYTHON) -m scripts.run_queue --list
+
+queue-status:
+	$(PYTHON) -m scripts.run_queue --status

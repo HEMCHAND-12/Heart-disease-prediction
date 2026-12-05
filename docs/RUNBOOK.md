@@ -1,3 +1,107 @@
+# Ordered terminal queue — 2026-12-05
+
+Use this queue instead of launching the old whole-grid commands. **No production queue run or calibration was launched while implementing it.** The only fitted smoke uses a tiny synthetic dataset and a scratch ledger outside the project. Current ordered status is saved in [queue_plan.txt](queue_plan.txt); regenerate it with `--list` because it is a snapshot.
+
+## User terminal commands
+
+Install tmux locally if needed (`sudo apt install tmux`); this environment could not authenticate sudo. Then:
+
+```bash
+tmux new -s run
+cd ~/"Major project" && source .venv/bin/activate
+PYTHONPATH=. python -m scripts.run_queue --list
+PYTHONPATH=. python -m scripts.run_queue --dry-run --until J3
+PYTHONPATH=. python -m scripts.run_queue --run --until J3 --stop-on-error
+```
+
+Detach: **Ctrl+B then D**. Reattach: `tmux attach -t run`. Check from a second terminal: `make queue-status`.
+
+Nohup alternative, run only in your own terminal:
+
+```bash
+cd ~/"Major project"
+mkdir -p logs
+nohup env PYTHONPATH=. .venv/bin/python -m scripts.run_queue --run --until J3 --stop-on-error > logs/queue_console.log 2>&1 < /dev/null &
+```
+
+Neither tmux nor nohup makes a process survive a reboot. They preserve it across terminal closure; after a reboot, rerun the queue. The durable ledger/marker state determines what can resume safely.
+
+## Ordered jobs and dependencies
+
+| Job | Scope | Current distinct work | Remaining ETA | Dependencies |
+|---|---|---|---|---|
+| J1 | Audit all A/B/C cleaning populations × four existing model/reducer combinations | All 12 configurations already terminal; no six remaining | 0 seconds of fitting | None |
+| J2 | ProWRAS/LoRAS re-implementations + LDA; PaRSEL and XGBoost; diabetes then heart, seed 42 | 8 pending | Unknown: these exact methods have no fit_seconds yet | None |
+| J3 | ProWRAS re-implementation/LDA stack, true LogitBoost vs surrogate; both tracks | 2 new true-meta cells; 2 surrogate cells shared with J2 | Unknown | J2 supplies the shared comparator |
+| J4 | Each of LightGBM/CatBoost added separately to the base layer, both added together, and each standalone; both tracks | 10 pending | Unknown | None; fixed surrogate for base-layer comparisons |
+| J5 | MWMOTE/RWOS package implementations × LDA/RFE × PAC/Ridge/SGD/XGBoost/PaRSEL; diabetes then heart | 40 pending | Unknown | None |
+| J6 | Fixed PaRSEL + ROS + LDA, corrected A literal vs C leakage-free; diabetes seeds 42/0/1/2, heart seed 42 | 10 cells, one already terminal and nine pending | Unknown for missing cells | Matched cells required before claiming a gap |
+| J7 | 8 balancers × none/RFE/LDA/FA × five paper models; diabetes then heart | 320 planned cells, 48 shared with J2/J5; 272 additional pending | Unknown | J2/J5 shared cells execute earlier in the full queue |
+| J8 | Select/tune using grouped training-only CV, both tracks | **Blocked** | Unknown | J2/J3/J4/J5/J7 and a validated search implementation with frozen budget |
+| J9 | Pima external validation of the final diabetes model | **Blocked** | Unknown | Compatible external schema/model and an external-data audit |
+
+These are counts from the queue plan and existing ledgers, not performance results. J1's historical stack rows retain their OOF limitations; completion does not retroactively certify them. J8 has no validated frozen training-CV search/selection path. It must not select the best test-ledger row. J9 cannot score the saved final diabetes model on Pima because required predictors, including HbA1c, are absent. A separately prespecified reduced-feature model would be a different experiment, not validation of that final model. The queue never fabricates values or silently substitutes either job.
+
+Dependencies describe ordering/shared comparisons. `--only JOB` deliberately permits an independently runnable job without launching its predecessors. A shared comparator is reused once, not refitted. A terminal failure is also skipped; it is not a successful comparison. Status prints the native ledger success/failure counts. J8/J9 remain blocked even when other jobs finish.
+
+## Inspection and bounded selection
+
+```bash
+PYTHONPATH=. python -m scripts.run_queue --list
+PYTHONPATH=. python -m scripts.run_queue --dry-run
+PYTHONPATH=. python -m scripts.run_queue --status
+PYTHONPATH=. python -m scripts.run_queue --run --only J6 --stop-on-error
+PYTHONPATH=. python -m scripts.run_queue --run --until J3 --stop-on-error
+make queue-list
+make queue-status
+make queue QUEUE_ARGS='--until J3 --stop-on-error'
+```
+
+`--only 6` and `--until 3` are accepted aliases for J6/J3. J6 runs only the ten prespecified cells, never the 1,152-cell grids. J7 is the 320-cell component grid, not a request to finish the legacy protocol grids. Dry-run prints each exact configuration, native run key, ledger, fit cap, state, timing evidence and the applicable job command. Shared cells are labelled and excluded from the remaining ETA. Listing/status/dry-run load no model or dataset into an estimator and create no result or lock files.
+
+## Timing and calibration
+
+Existing successful matching configurations' recorded `fit_seconds` supply estimates; J1 uses one max-F1 row per fit, not both operating-point rows. Missing method-specific timings remain **unknown** rather than borrowing unrelated sampler or learner timings. The total ETA is unknown while any executable unique pending cell is untimed. Known subtotals are displayed separately; blocked jobs are excluded, not counted as completed. The historical timing table below is context, not a promised ETA for new methods.
+
+Optional calibration, **not executed during queue development**:
+
+```bash
+PYTHONPATH=. python -m scripts.run_queue --calibrate J2
+```
+
+This times the first cell in that job with a **120-second hard cap**, using an inner grouped holdout drawn entirely from the original training partition. The original project test rows never reach that fit. It writes a timing-only row to `results/queue_calibration.csv` and separate calibration markers, consuming no production attempt marker. The measured training-only time is labelled a proxy, not full-row runtime or a benchmark score. A timeout is retained as failed calibration and does not become an ETA. Calibration uses the queue lock. It is not supported for J1 (existing timings) or unimplemented jobs.
+
+## Durability, cancellation and restarts
+
+- One terminal result row per newly executed configuration. Component and J6 cells append to the existing native ledgers and use their existing marker directories/keys. New hypothetical J1 remainder scores use `results/queue_results.csv` with both frozen operating points nested in one row; original clean_v2 rows are never edited. Today all J1 cells are already scored, so this path is skipped.
+- Durable pre-fit markers are exclusively created and fsynced before any fitting. Any terminal native ledger row, successful or failed, is skipped across versions. A marker without a terminal row is blocked. Malformed markers block execution for inspection; they are never silently erased. Native commands and the queue must not run concurrently against the same ledgers.
+- Whole-cell killable child limits are **600 seconds for standalone** and **1,800 seconds for the stack**, including preparation and scoring inside that child. For a hypothetical cleaning remainder, that whole-cell cap covers validation plus final training. Timeouts and reasons are recorded. Every threshold is frozen on training-side validation; test scores are never used to tune/select.
+- `logs/queue_YYYY-MM-DD.log` records starts, terminal outcomes, skips and interrupts, with worker output in the same file. Dates use Asia/Kolkata. The exclusive `logs/queue.lock` uses an advisory OS lock plus PID/start-token checks. Normal exits release it; stale dead-process ownership is recovered automatically. A second live queue is refused.
+- Ctrl+C/SIGTERM stops the fitting child and leaves its marker blocked. Linux parent-death signalling also kills the fitting child if the queue parent is SIGKILLed. SIGKILL cannot log a final line, but the marker survives. No retry loop is used. Signal behavior on non-Linux systems is not certified; this runner uses Linux `/proc`, fork and flock.
+- Resume with the same command to skip completed/blocked cells and continue other work. For an explicitly reviewed interrupted cell/job with no terminal row, use a fresh version, for example:
+
+```bash
+PYTHONPATH=. python -m scripts.run_queue --dry-run --only J2 --retry-version recovery_20261205b
+PYTHONPATH=. python -m scripts.run_queue --run --only J2 --retry-version recovery_20261205b --stop-on-error
+```
+
+`--retry-version` requires one selected job, preserves every old marker and still skips every terminal configuration. Reusing the recovery key stays blocked. `--stop-on-error` stops at a newly recorded failed fit; existing markers are skipped and reported. Exit codes: 0 selected work terminal without new failures/blocks, 1 stop-on-error fit failure, 2 blocked/incomplete or refused queue, 130 interrupted. Terminal coverage is not all-success certification.
+
+J6 A rows stay in the separate protocol ledger with the label **paper protocol - not a valid generalisation estimate**. Corrected C uses grouped outer/OOF partitions and fold-local fitting. ProWRAS/LoRAS names and marker/row provenance explicitly say **re-implementation, not reference code**. Heart near-balanced sampling is a recorded no-op, not evidence of a balancing improvement. No accuracy target is used.
+
+## Local validation and scratch smoke
+
+```bash
+PYTHONPATH=. python -m scripts.run_queue --smoke --scratch-dir /tmp/parsel-queue-smoke
+python -m pytest -q tests/test_run_queue.py tests/test_hard_timeout.py
+```
+
+Smoke uses 80 synthetic rows, LDA, ROS and the small true LogitBoost estimator, with a 20-second child cap. It refuses scratch paths inside the project, labels its scratch CSV `synthetic_smoke_not_project_results`, and never touches production ledgers. The development smoke completed in 2.351 seconds as recorded in `/tmp/parsel-queue-smoke-20261205/smoke.csv`. That duration is smoke evidence, not a project-row ETA. Validation: 106 tests passed; Ruff passed; the existing report verifier retains its two known legacy/incompleteness errors. Tests cover completed/failed skips, marker blocking, locks, resume after SIGKILL, parent-death child cleanup, no-fit dry-run and calibration training isolation.
+
+No full project queue, calibration, tuned search, Pima validation, or tmux/nohup deployment was executed here. The existing report-number verifier still reports the preserved legacy duplicate rows and incomplete legacy protocol grid. The documentation below retains historical component commands/timing context; prefer the queue for ordered execution.
+
+---
+
 # Master-task runbook — code-and-test checkpoint, 2026-12-03
 
 No new long experiment was launched in this pass. The prior protocol worker was stopped to respect code-and-test-only work; its marker is retained. The ledger already contains all 12 clean_v2 configurations (24 operating-point rows, not 24 independent fits). Resume experiments only when requested. Commands below are instructions for that later execution, not claims of completed runs. Never push automatically, delete ledger rows, clear interrupted markers, or run concurrent writers against one ledger.

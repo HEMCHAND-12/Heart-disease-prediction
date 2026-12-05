@@ -31,3 +31,4 @@ results/pr_curve.png
 splits/*.csv
 !splits/heart_cardio_demo_test_rows.csv
 images/
+logs/

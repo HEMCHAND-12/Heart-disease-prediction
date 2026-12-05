@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import multiprocessing as mp
+import os
 import queue
+import signal
+import sys
 import traceback
 from collections.abc import Callable
 from typing import Any
@@ -19,7 +22,16 @@ def failure_reason(error: BaseException) -> str:
     return f"{type(error).__name__}: {error}"
 
 
-def _worker(output: Any, function: Callable[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any]) -> None:
+def _worker(output: Any, function: Callable[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any], parent_pid: int) -> None:
+    signal.signal(signal.SIGTERM, signal.SIG_DFL)
+    if sys.platform.startswith("linux"):
+        # Do not leave a native fit running after its queue parent is SIGKILLed.
+        import ctypes
+
+        if ctypes.CDLL(None, use_errno=True).prctl(1, signal.SIGTERM) != 0:
+            raise OSError(ctypes.get_errno(), "Could not set parent-death signal")
+        if os.getppid() != parent_pid:
+            os.kill(os.getpid(), signal.SIGTERM)
     try:
         output.put((True, function(*args, **kwargs)))
     except BaseException as error:  # noqa: BLE001
@@ -32,7 +44,7 @@ def run_with_hard_timeout(
     """Run work in a forked process so native code can be forcibly stopped."""
     context = mp.get_context("fork")
     output = context.Queue(maxsize=1)
-    process = context.Process(target=_worker, args=(output, function, args, kwargs))
+    process = context.Process(target=_worker, args=(output, function, args, kwargs, os.getpid()))
     process.start()
     try:
         # Read concurrently with the child so large NumPy results cannot fill
@@ -52,6 +64,16 @@ def run_with_hard_timeout(
         output.close()
         process.close()
         raise RuntimeError(f"experiment child exited with code {exitcode} without a result")
+    except BaseException:
+        if process.is_alive():
+            process.terminate()
+            process.join(1)
+            if process.is_alive():
+                process.kill()
+                process.join()
+        output.close()
+        process.close()
+        raise
     process.join(5)
     if process.is_alive():
         process.terminate()
