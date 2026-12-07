@@ -1,0 +1,5231 @@
+<!doctype html><html><head><meta charset="utf-8"><title>PaRSEL final report</title><style>@page{size:A4 landscape;margin:14mm}body{font:10px Arial;color:#172b3a}table{border-collapse:collapse;width:100%;font-size:8px;table-layout:fixed}td,th{border:1px solid #aab9c4;padding:4px;overflow-wrap:anywhere}tr{break-inside:avoid}thead{display:table-header-group}pre,code{white-space:pre-wrap;overflow-wrap:anywhere}h1,h2,h3{break-after:avoid}img{max-width:100%}</style></head><body><h1>A Leakage-Free Stacking Framework for Diabetes Risk Prediction: Critical Evaluation and Extension of PaRSEL</h1>
+<h2>Abstract</h2>
+<p>This work is a critical reproduction and extension of Noor et al.'s PaRSEL
+study. The main experiment uses a diabetes dataset whose 100,000 rows, eight
+predictors, and class counts match the paper's primary data description,
+although the paper itself never uses the word “diabetes.” A separate extension
+uses the tracked cardiovascular dataset for a Table 12 comparison. We enforce
+train-only preprocessing and sampling, use group-safe splits where duplicate
+predictors require them, evaluate on held-out imbalanced data, and preserve
+failed and unavailable runs. The Phase 1 verdict is <strong>partially reproduced:
+SGD at 2 Factor Analysis components only</strong>. The saved diabetes final model is
+the selected SMOTE + four-base PaRSEL stack with a gradient-boosting surrogate
+meta-learner. Its test-set operating points and the cardiovascular comparison
+are reported separately. This is an educational research project, not a
+clinical decision system.</p>
+<p><strong>Project status (2026-10-09):</strong> the diabetes reproduction and extensions E1, E2, E4, E5, E6, and E7, both final models, and the two-track demo are complete. The heart-disease Table 12 extension uses only the tracked cardiovascular source. E3 and E8 remain future work. Failed, unavailable, and non-comparable results are identified.</p>
+<h2>Executive Summary</h2>
+<p>This project evaluates the PaRSEL method described by Noor et al. and extends
+the study with leakage controls, model comparisons, frozen thresholds, and a
+separate cardiovascular experiment. The paper's main-table features and class
+counts match the diabetes prediction dataset; the paper itself does not use
+the word “diabetes.” Accordingly, those experiments are labeled the
+<strong>reproduction of the paper's main tables (data matches the diabetes dataset)</strong>.</p>
+<p>The diabetes Phase 1 baseline reached 95.44% accuracy and 72.31% F1 on the
+fixed imbalanced test set. The final SMOTE + PaRSEL stack reached 96.95%
+accuracy and 78.64% F1 at its train-validation max-F1 threshold, with 66.18%
+recall. The validation-selected screening threshold reached 87.06% test recall
+and 91.93% specificity. E1–E7 results are reported with CV intervals, paired
+tests, calibration results, SHAP and subgroup summaries where available.</p>
+<p>The separate 70,000-row heart dataset produced 70.53% accuracy for the final
+surrogate + RFE model at max-F1. The screening threshold reached 89.98% test
+recall but only 40.55% specificity. The result is well below Table 12's
+reported 98% accuracy; its ProWRAS + LDA setup was unavailable and the source
+has a different row count. The final heart estimator is a standalone
+LogitBoost-style surrogate, not the PaRSEL stack. Candidate timeouts and the
+fallback selection are recorded rather than hidden.</p>
+<p>All thresholds and preprocessing were selected or fitted on training-side
+data. Each final model was evaluated once on its untouched test set. These
+results are educational research, not a clinical decision system.</p>
+<h2>Contents</h2>
+<ul>
+<li><a href="#introduction-and-gaps-in-the-base-paper">Introduction and gaps</a></li>
+<li><a href="#methodology">Methodology</a></li>
+<li><a href="#baseline-reproduction-vs-paper">Baseline reproduction and Phase 1</a></li>
+<li><a href="#statistical-significance">PaRSEL+ extensions</a></li>
+<li><a href="#final-diabetes-model-and-frozen-thresholds">Final diabetes model</a></li>
+<li><a href="#e7-shap-and-subgroup-metrics">E7 explainability and subgroups</a></li>
+<li><a href="#heart-disease-extension-table-12-evaluation">Heart-disease extension</a></li>
+<li><a href="#paper-protocol-replication">Paper-protocol replication</a></li>
+<li><a href="#limitations">Limitations and future work</a></li>
+<li><a href="#references">References</a></li>
+</ul>
+<h2>Headline Results Across Both Tracks</h2>
+<p>The paper column reports the paper's rounded values. Diabetes baseline is the
+paper-parameter PaRSEL + ROS + no-reduction row; diabetes final is the saved
+SMOTE + PaRSEL model at max-F1. Heart baseline is the closest available
+PaRSEL + LDA row with samplers skipped as no-ops; heart final is the saved
+surrogate + RFE model at max-F1. The heart baseline and final configurations
+do not reproduce Table 12's ProWRAS + LDA setup.</p>
+<p><strong>Table 1. Headline reported and measured performance for the diabetes and heart tracks.</strong></p>
+<table>
+<thead>
+<tr>
+  <th>Track and metric</th>
+  <th style="text-align:right">Paper report</th>
+  <th style="text-align:right">Our baseline</th>
+  <th style="text-align:right">Final model</th>
+  <th>Comparability</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Diabetes — accuracy</td>
+  <td style="text-align:right">about 97%</td>
+  <td style="text-align:right">95.44%</td>
+  <td style="text-align:right">96.95%</td>
+  <td>Not directly comparable: split and pipeline differ</td>
+</tr>
+<tr>
+  <td>Diabetes — precision</td>
+  <td style="text-align:right">above 90% (often about 99%)</td>
+  <td style="text-align:right">74.72%</td>
+  <td style="text-align:right">96.90%</td>
+  <td>Not directly comparable: split and pipeline differ</td>
+</tr>
+<tr>
+  <td>Diabetes — recall</td>
+  <td style="text-align:right">about 67–70%</td>
+  <td style="text-align:right">70.06%</td>
+  <td style="text-align:right">66.18%</td>
+  <td>Not directly comparable: split and pipeline differ</td>
+</tr>
+<tr>
+  <td>Diabetes — F1</td>
+  <td style="text-align:right">about 80%</td>
+  <td style="text-align:right">72.31%</td>
+  <td style="text-align:right">78.64%</td>
+  <td>Not directly comparable: split and pipeline differ</td>
+</tr>
+<tr>
+  <td>Heart — accuracy</td>
+  <td style="text-align:right">98%</td>
+  <td style="text-align:right">71.52%</td>
+  <td style="text-align:right">70.53%</td>
+  <td>Not comparable: ProWRAS is unavailable; source size differs</td>
+</tr>
+<tr>
+  <td>Heart — precision</td>
+  <td style="text-align:right">94%</td>
+  <td style="text-align:right">72.57%</td>
+  <td style="text-align:right">67.08%</td>
+  <td>Not comparable: ProWRAS is unavailable; source size differs</td>
+</tr>
+<tr>
+  <td>Heart — recall</td>
+  <td style="text-align:right">97%</td>
+  <td style="text-align:right">69.14%</td>
+  <td style="text-align:right">80.57%</td>
+  <td>Not comparable: ProWRAS is unavailable; source size differs</td>
+</tr>
+<tr>
+  <td>Heart — F1</td>
+  <td style="text-align:right">95%</td>
+  <td style="text-align:right">70.81%</td>
+  <td style="text-align:right">73.21%</td>
+  <td>Not comparable: ProWRAS is unavailable; source size differs</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Comparability:</strong> the diabetes data matches the paper's primary data
+description, but the split, preprocessing, and surrogate implementation
+differ. The heart Table 12 ProWRAS + LDA cell is <strong>not comparable</strong> because
+ProWRAS is unavailable and the tracked source has 70,000 rather than
+approximately 50,000 rows. All values above are measured report/ledger values
+or the paper's stated rounded claims; no missing metric is estimated.</p>
+<h2>Introduction and Gaps in the Base Paper</h2>
+<p>Noor et al. (2023) introduce PaRSEL, a stacking approach with Passive Aggressive, Ridge, SGD, and XGBoost base learners and a LogitBoost meta-learner, alongside balancing and dimensionality-reduction comparisons. The paper's main data description (100,000 rows, eight predictors, and 91,500/8,500 class counts) matches the diabetes prediction dataset used here; the paper never says “diabetes.” The cardiovascular data is a separate track used for the paper's Table 12 comparison, and neither dataset is merged.</p>
+<p>Several details needed for strict replication are unspecified, including the exact split ratio/seed, duplicate policy, outlier rules, and fully detailed LogitBoost implementation. The paper also reports recall inconsistently (about 67% versus 70%, with another method-specific value near 77%) and describes a tuned result near 98% accuracy together with 97% recall. These discrepancies are retained as limitations rather than resolved by test-set tuning.</p>
+<h3>Problem Statement</h3>
+<p>The project addresses binary diabetes-risk prediction under a strongly
+imbalanced class distribution. The objective is not simply high accuracy: the
+minority class must be detected with an explicit precision/recall trade-off,
+while repeated records, preprocessing, balancing, and threshold selection stay
+isolated from the final test estimate. PaRSEL+ extends the base workflow by
+testing stricter evaluation and decision-making procedures.</p>
+<h3>Base-Paper Limitations</h3>
+<ul>
+<li>The title says heart disease, while the primary data and target are diabetes.</li>
+<li>Algorithm 16 presents dimensionality reduction before the split. This is
+ambiguous and can allow test-derived transformation information; this project
+fits reducers on training data only.</li>
+<li>The approximately 91/9 test imbalance makes accuracy misleading and exposes
+the paper's relatively weak reported recall.</li>
+<li>Reported values are internally inconsistent, including recall around 67%
+versus 70% and the Table 4 narrative claiming roughly 98% accuracy with 97%
+recall.</li>
+<li>The paper does not describe threshold optimization, probability calibration,
+paired statistical testing, or confidence intervals.</li>
+</ul>
+<h2>Methodology</h2>
+<h3>Phase 1: PaRSEL Baseline</h3>
+<p>The paper-faithful data variant retains all 100,000 rows. Its fixed seed-42 split assigns identical predictor tuples to one partition, preventing repeated records from crossing train/test. This is a deliberate deviation from a simple row-wise stratified split to meet the no-leakage requirement. It contains 79,999 training rows (73,199 negatives, 6,800 positives) and 20,001 original, imbalanced test rows (18,301 negatives, 1,700 positives; 8.50% positive). Random Over Sampling is applied to training data only and produces 73,199 examples per class (146,398 total), nine per class below the paper's 73,208 figure.</p>
+<p>Two additional variants are reported separately: the 76,916/19,230 exact-deduplicated stratified split and the exact-deduplicated predictor-grouped split. The historical ROS pair is excluded because exact rows crossed its train/test boundary.</p>
+<p>All encoders, train-fitted 1.5-IQR caps for age/BMI/HbA1c/glucose, scalers, reducers, samplers, OOF models, and tuning are learned inside training partitions only. PaRSEL meta-features are 5-fold stratified out-of-fold base-model scores. The meta-learner is scikit-learn <code>GradientBoostingClassifier(loss=&quot;log_loss&quot;)</code> configured as additive logistic boosting; it is a transparent surrogate, not canonical LogitBoost. Model-fit tasks run in killable child processes with a 600-second wall-clock limit; the parent records a failed row with a <code>timeout</code> reason if it terminates a child. Each Phase 1 run is checkpointed to <code>results/all_runs.csv</code>.</p>
+<p>The single isolated <code>smote-variants==1.0.1</code> wheel install completed with <code>--no-deps</code>, but import validation failed because <code>metric-learn</code> is absent. No retry or installation in the primary environment was made. ProWRAS, LoRAS, MWMOTE, and RWO are recorded unavailable; no alternative is mislabeled under those names.</p>
+<h3>Phase 2: PaRSEL+ Proposal and progress</h3>
+<p>Completed extensions are E1 repeated-seed evaluation and paired significance; E2 validation-only threshold selection; E4 meta-learner comparison; E5 class/cost weighting versus available oversampling; E6 calibration; and E7 SHAP/subgroup analysis. E3 additional base learners/drop-one ablations and E8 independent Pima validation remain. E9 is optional and will not be built before analytical validation.</p>
+<h3>Evaluation Methodology</h3>
+<p>The pipeline removes nulls before splitting, caps continuous outliers using
+training-fitted 1.5-IQR bounds, encodes categories and scales numeric inputs
+using training data only, and keeps identical predictor tuples together in the
+primary split. Reducers and samplers are applied only after the split; samplers
+operate on training partitions, and PaRSEL meta-features are out-of-fold base
+predictions. The untouched test set is imbalanced and is used only for final
+evaluation. Reported metrics include precision, recall, F1, specificity,
+balanced accuracy, ROC-AUC, PR-AUC, and confusion counts.</p>
+<h2>Baseline Reproduction vs. Paper</h2>
+<p>The primary held-out run uses the same 20,001 test rows for all Phase 1 configurations. At the default 0.5 decision threshold, the first untuned PaRSEL + ROS + no-reduction run obtained:</p>
+<p><strong>Table 2. Diabetes Phase 1 baseline and final-model comparison against rounded paper claims.</strong></p>
+<table>
+<thead>
+<tr>
+  <th>Metric</th>
+  <th style="text-align:right">Paper's reported claim</th>
+  <th style="text-align:right">Phase 1 baseline</th>
+  <th style="text-align:right">Final diabetes model</th>
+  <th>Assessment</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Accuracy</td>
+  <td style="text-align:right">about 97%</td>
+  <td style="text-align:right">95.44%</td>
+  <td style="text-align:right">96.95%</td>
+  <td>Not reproduced exactly; configurations differ</td>
+</tr>
+<tr>
+  <td>F1</td>
+  <td style="text-align:right">about 80%</td>
+  <td style="text-align:right">72.31%</td>
+  <td style="text-align:right">78.64%</td>
+  <td>Partial numerical agreement; configurations differ</td>
+</tr>
+<tr>
+  <td>Precision</td>
+  <td style="text-align:right">above 90% (often about 99%)</td>
+  <td style="text-align:right">74.72%</td>
+  <td style="text-align:right">96.90%</td>
+  <td>Partial numerical agreement; configurations differ</td>
+</tr>
+<tr>
+  <td>Recall</td>
+  <td style="text-align:right">about 67–70%</td>
+  <td style="text-align:right">70.06%</td>
+  <td style="text-align:right">66.18%</td>
+  <td>Partial numerical agreement; configurations differ</td>
+</tr>
+<tr>
+  <td>ROC-AUC</td>
+  <td style="text-align:right">about 98%</td>
+  <td style="text-align:right">96.07%</td>
+  <td style="text-align:right">97.10%</td>
+  <td>Not reproduced exactly; configurations differ</td>
+</tr>
+<tr>
+  <td>PR-AUC</td>
+  <td style="text-align:right">Not clearly reported</td>
+  <td style="text-align:right">64.70%</td>
+  <td style="text-align:right">85.64%</td>
+  <td>Not comparable</td>
+</tr>
+</tbody>
+</table>
+<p>The final diabetes values in this headline table use the frozen max-F1 threshold. Its specificity is 99.80% and balanced accuracy is 82.99%; the baseline values are 97.80% and 83.93%. The test positive prevalence is 8.50%, so accuracy alone masks the precision/recall trade-off. The paper's confidence and metric inconsistencies prevent a claim of exact reproduction. The diabetes headline is the <strong>reproduction of the paper's main tables (data matches the diabetes dataset)</strong>, with the extension kept separately identified.</p>
+<p>The separate three-draw, training-only randomized-search variant selected learning rate 0.1, depth 7, and 152 estimators. It scored 96.36% accuracy, 84.95% precision, 69.41% recall, 76.40% F1, 0.9713 ROC-AUC, and 0.8458 PR-AUC on the same test set. The paper's Table 4 narrative is for ProWRAS+LDA, whereas this tuned run is ROS/no reduction, so the numbers are not configuration-comparable. The untuned paper-parameter result remains the prespecified primary comparator.</p>
+<h2>Proposed Improvements</h2>
+<p>PaRSEL+ will only be described as an improvement if it outperforms the prespecified Phase 1 baseline on the same test split and the E1 paired tests support that conclusion. Candidate mechanisms are threshold selection for screening recall, added base-model diversity, meta-learner alternatives, cost-sensitive learning, and calibration. Their hypotheses and outcomes will be added to <code>docs/decisions.md</code> one extension at a time.</p>
+<h2>Ablation Study</h2>
+<p><strong>Partially complete.</strong> E4, E5, and E6 cover meta-learning, imbalance strategy, and calibration; E7 covers SHAP and subgroup metrics. E3's expanded/drop-one base-layer comparison and E8 external validation remain. Every run retains its split, seed, model variant, metrics, timings, and status in <code>results/extension_results.csv</code>. Unavailable learners remain unavailable rather than being replaced without disclosure.</p>
+<h2>Statistical Significance</h2>
+<h3>E1 Cross-Validated Evaluation</h3>
+<p>E1 is complete. It used five-fold stratified CV over five fixed seeds for the
+standalone models and three fixed seeds for PaRSEL because its nested OOF stack
+is substantially more expensive. The reported means are first averaged within
+each seed, then summarized across seeds; the intervals are 95% t-based CIs. The
+held-out test set was not used for CV fitting or model selection and was used
+separately for the paired McNemar and DeLong tests.</p>
+<p><strong>Table 3. E1 cross-validated performance means and 95% confidence intervals.</strong></p>
+<table>
+<thead>
+<tr>
+  <th>Model</th>
+  <th>Accuracy</th>
+  <th>Precision</th>
+  <th>Recall</th>
+  <th>F1</th>
+  <th>ROC-AUC</th>
+  <th>PR-AUC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>PaRSEL</td>
+  <td>0.9672 +/- 0.0008 [0.9652, 0.9693]</td>
+  <td>0.8935 +/- 0.0067 [0.8768, 0.9103]</td>
+  <td>0.6981 +/- 0.0041 [0.6881, 0.7082]</td>
+  <td>0.7836 +/- 0.0052 [0.7707, 0.7965]</td>
+  <td>0.9741 +/- 0.0004 [0.9730, 0.9752]</td>
+  <td>0.8480 +/- 0.0012 [0.8450, 0.8509]</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>0.8774 +/- 0.0004 [0.8769, 0.8779]</td>
+  <td>0.4010 +/- 0.0008 [0.4000, 0.4020]</td>
+  <td>0.8949 +/- 0.0009 [0.8937, 0.8960]</td>
+  <td>0.5538 +/- 0.0007 [0.5529, 0.5547]</td>
+  <td>0.9611 +/- 0.0001 [0.9610, 0.9611]</td>
+  <td>0.8038 +/- 0.0001 [0.8037, 0.8040]</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>0.8829 +/- 0.0003 [0.8825, 0.8832]</td>
+  <td>0.4122 +/- 0.0006 [0.4115, 0.4129]</td>
+  <td>0.8867 +/- 0.0008 [0.8858, 0.8877]</td>
+  <td>0.5628 +/- 0.0005 [0.5621, 0.5635]</td>
+  <td>0.9611 +/- 0.0000 [0.9611, 0.9612]</td>
+  <td>0.8039 +/- 0.0001 [0.8038, 0.8041]</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>0.8495 +/- 0.0370 [0.8036, 0.8955]</td>
+  <td>0.3892 +/- 0.0789 [0.2913, 0.4871]</td>
+  <td>0.8569 +/- 0.0739 [0.7651, 0.9486]</td>
+  <td>0.5147 +/- 0.0482 [0.4548, 0.5746]</td>
+  <td>0.9479 +/- 0.0066 [0.9398, 0.9560]</td>
+  <td>0.7438 +/- 0.0185 [0.7208, 0.7668]</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>0.9082 +/- 0.0009 [0.9071, 0.9094]</td>
+  <td>0.4794 +/- 0.0027 [0.4761, 0.4828]</td>
+  <td>0.9203 +/- 0.0006 [0.9196, 0.9211]</td>
+  <td>0.6304 +/- 0.0024 [0.6274, 0.6334]</td>
+  <td>0.9784 +/- 0.0001 [0.9783, 0.9785]</td>
+  <td>0.8850 +/- 0.0003 [0.8846, 0.8853]</td>
+</tr>
+<tr>
+  <td>Logistic regression</td>
+  <td>0.8851 +/- 0.0004 [0.8846, 0.8857]</td>
+  <td>0.4171 +/- 0.0009 [0.4160, 0.4183]</td>
+  <td>0.8834 +/- 0.0009 [0.8822, 0.8845]</td>
+  <td>0.5667 +/- 0.0007 [0.5658, 0.5676]</td>
+  <td>0.9619 +/- 0.0001 [0.9618, 0.9620]</td>
+  <td>0.8113 +/- 0.0001 [0.8111, 0.8114]</td>
+</tr>
+</tbody>
+</table>
+<p>Held-out paired comparisons against PaRSEL:</p>
+<p><strong>Table 4. E1 paired held-out comparisons against the PaRSEL baseline.</strong></p>
+<table>
+<thead>
+<tr>
+  <th>Alternative</th>
+  <th style="text-align:right">McNemar p</th>
+  <th style="text-align:right">DeLong p</th>
+  <th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>PAC</td>
+  <td style="text-align:right">1.27e-200</td>
+  <td style="text-align:right">0.00666</td>
+  <td>Mixed: PaRSEL has better accuracy/F1/ranking, PAC has higher recall; no universal improvement claim</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td style="text-align:right">6.31e-188</td>
+  <td style="text-align:right">0.00864</td>
+  <td>Mixed: PaRSEL has better accuracy/F1/ranking, Ridge has higher recall; no universal improvement claim</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td style="text-align:right">5.27e-321</td>
+  <td style="text-align:right">2.42e-27</td>
+  <td>Mixed: PaRSEL has better accuracy/F1/ranking, SGD has higher recall; no universal improvement claim</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td style="text-align:right">1.44e-99</td>
+  <td style="text-align:right">3.03e-44</td>
+  <td>Mixed: PaRSEL has better accuracy/F1/PR-AUC, XGBoost has higher recall and ROC-AUC; no universal improvement claim</td>
+</tr>
+<tr>
+  <td>Logistic regression</td>
+  <td style="text-align:right">9.49e-181</td>
+  <td style="text-align:right">0.02598</td>
+  <td>Mixed: PaRSEL has better accuracy/F1/PR-AUC, logistic regression has higher recall; no universal improvement claim</td>
+</tr>
+</tbody>
+</table>
+<p>All paired p-values are below 0.05, so these differences are statistically
+detectable on the held-out set, but significance does not decide which clinical
+operating point is preferable. PaRSEL+ is therefore not claimed to improve all
+metrics; the principal trade-off is stronger precision/F1/ranking versus lower
+recall than the standalone screening-oriented models.</p>
+<h2>E1 Verification</h2>
+<p>The append-only E1 file contains 194 rows: one runtime-plan row, 140 CV-fold
+rows, 48 metric summaries, and five paired held-out rows. There are no duplicate
+run keys and all executable rows completed successfully.</p>
+<h3>E4 Meta-Learner Comparison</h3>
+<p>E4 reused shared out-of-fold base predictions, so the three meta-learners did
+not refit the base layer separately. It used three seeds with five folds per
+seed. The intervals below are 95% t-based CIs across the three seed-level
+results and are the primary E4 evidence. The held-out comparison uses one
+fixed untouched test split, exactly the same ROS/no-reduction PaRSEL baseline
+run used in E1.</p>
+<p><strong>Table 5. E4 cross-validated meta-learner performance means and 95% confidence intervals.</strong></p>
+<table>
+<thead>
+<tr>
+  <th>Meta-learner</th>
+  <th>Accuracy</th>
+  <th>Precision</th>
+  <th>Recall</th>
+  <th>F1</th>
+  <th>ROC-AUC</th>
+  <th>PR-AUC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>LogitBoost-style</td>
+  <td>0.9718 +/- 0.0002 [0.9712, 0.9723]</td>
+  <td>0.9641 +/- 0.0028 [0.9570, 0.9712]</td>
+  <td>0.6935 +/- 0.0023 [0.6877, 0.6993]</td>
+  <td>0.8067 +/- 0.0017 [0.8025, 0.8110]</td>
+  <td>0.9813 +/- 0.0004 [0.9802, 0.9824]</td>
+  <td>0.8931 +/- 0.0033 [0.8849, 0.9012]</td>
+</tr>
+<tr>
+  <td>Logistic regression</td>
+  <td>0.9665 +/- 0.0001 [0.9662, 0.9669]</td>
+  <td>0.8442 +/- 0.0010 [0.8417, 0.8467]</td>
+  <td>0.7437 +/- 0.0006 [0.7422, 0.7451]</td>
+  <td>0.7908 +/- 0.0007 [0.7889, 0.7926]</td>
+  <td>0.9775 +/- 0.0001 [0.9773, 0.9776]</td>
+  <td>0.8799 +/- 0.0002 [0.8795, 0.8803]</td>
+</tr>
+<tr>
+  <td>Weighted average</td>
+  <td>0.9548 +/- 0.0001 [0.9545, 0.9551]</td>
+  <td>0.7391 +/- 0.0019 [0.7345, 0.7437]</td>
+  <td>0.7240 +/- 0.0018 [0.7195, 0.7285]</td>
+  <td>0.7314 +/- 0.0002 [0.7310, 0.7319]</td>
+  <td>0.9665 +/- 0.0000 [0.9664, 0.9666]</td>
+  <td>0.8254 +/- 0.0000 [0.8253, 0.8255]</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Table 6. E4 paired held-out meta-learner comparisons.</strong></p>
+<table>
+<thead>
+<tr>
+  <th>Meta-learner</th>
+  <th style="text-align:right">McNemar p</th>
+  <th style="text-align:right">DeLong p</th>
+  <th>Verdict vs. PaRSEL baseline</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>LogitBoost-style</td>
+  <td style="text-align:right">9.60e-40</td>
+  <td style="text-align:right">6.49e-37</td>
+  <td>Mixed: better accuracy, precision, F1, ROC-AUC and PR-AUC, but worse recall; no universal improvement claim</td>
+</tr>
+<tr>
+  <td>Logistic regression</td>
+  <td style="text-align:right">1.13e-19</td>
+  <td style="text-align:right">7.45e-35</td>
+  <td>Better on the measured held-out accuracy, precision, recall, F1, ROC-AUC and PR-AUC; both paired tests are significant</td>
+</tr>
+<tr>
+  <td>Weighted average</td>
+  <td style="text-align:right">0.330</td>
+  <td style="text-align:right">0.457</td>
+  <td>No significant difference by either paired test; no improvement claim</td>
+</tr>
+</tbody>
+</table>
+<p>The held-out test comparison is a single fixed split; the cross-validated
+intervals above are the primary evidence for E4 stability. No E4 improvement is
+claimed where a paired p-value is at least 0.05.</p>
+<h3>E5 Imbalance Handling</h3>
+<p>E5 compared class weighting, ROS, and SMOTE with both the LogitBoost-style and
+logistic-regression meta-learners. Resampling occurred inside each training CV
+fold only. Three seeds and five folds were used per configuration; intervals
+are 95% t-based CIs across seed-level metric means. Paired tests use the same
+single untouched test split and Phase 1 PaRSEL baseline predictions.</p>
+<p><strong>Table 7. E5 cross-validated imbalance-strategy performance means and 95% confidence intervals.</strong></p>
+<table>
+<thead>
+<tr>
+  <th>Strategy / meta-learner</th>
+  <th>Accuracy</th>
+  <th>Precision</th>
+  <th>Recall</th>
+  <th>F1</th>
+  <th>ROC-AUC</th>
+  <th>PR-AUC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Class weight / LogitBoost-style</td>
+  <td>0.9719 +/- 0.0002 [0.9714, 0.9725]</td>
+  <td>0.9653 +/- 0.0016 [0.9613, 0.9694]</td>
+  <td>0.6948 +/- 0.0028 [0.6879, 0.7016]</td>
+  <td>0.8080 +/- 0.0018 [0.8036, 0.8124]</td>
+  <td>0.9812 +/- 0.0001 [0.9809, 0.9816]</td>
+  <td>0.8950 +/- 0.0010 [0.8925, 0.8975]</td>
+</tr>
+<tr>
+  <td>Class weight / Logistic regression</td>
+  <td>0.9666 +/- 0.0001 [0.9663, 0.9668]</td>
+  <td>0.8443 +/- 0.0011 [0.8416, 0.8470]</td>
+  <td>0.7437 +/- 0.0006 [0.7421, 0.7453]</td>
+  <td>0.7908 +/- 0.0007 [0.7892, 0.7925]</td>
+  <td>0.9776 +/- 0.0001 [0.9775, 0.9777]</td>
+  <td>0.8804 +/- 0.0003 [0.8797, 0.8811]</td>
+</tr>
+<tr>
+  <td>ROS / LogitBoost-style</td>
+  <td>0.9718 +/- 0.0002 [0.9712, 0.9723]</td>
+  <td>0.9641 +/- 0.0028 [0.9570, 0.9712]</td>
+  <td>0.6935 +/- 0.0023 [0.6877, 0.6993]</td>
+  <td>0.8067 +/- 0.0017 [0.8025, 0.8110]</td>
+  <td>0.9813 +/- 0.0004 [0.9802, 0.9824]</td>
+  <td>0.8931 +/- 0.0033 [0.8849, 0.9012]</td>
+</tr>
+<tr>
+  <td>ROS / Logistic regression</td>
+  <td>0.9665 +/- 0.0001 [0.9662, 0.9669]</td>
+  <td>0.8442 +/- 0.0010 [0.8417, 0.8467]</td>
+  <td>0.7437 +/- 0.0006 [0.7422, 0.7451]</td>
+  <td>0.7908 +/- 0.0007 [0.7889, 0.7926]</td>
+  <td>0.9775 +/- 0.0001 [0.9773, 0.9776]</td>
+  <td>0.8799 +/- 0.0002 [0.8795, 0.8803]</td>
+</tr>
+<tr>
+  <td>SMOTE / LogitBoost-style</td>
+  <td>0.9729 +/- 0.0001 [0.9727, 0.9731]</td>
+  <td>0.9881 +/- 0.0014 [0.9846, 0.9917]</td>
+  <td>0.6895 +/- 0.0021 [0.6842, 0.6948]</td>
+  <td>0.8122 +/- 0.0010 [0.8097, 0.8147]</td>
+  <td>0.9790 +/- 0.0001 [0.9787, 0.9793]</td>
+  <td>0.8892 +/- 0.0009 [0.8871, 0.8913]</td>
+</tr>
+<tr>
+  <td>SMOTE / Logistic regression</td>
+  <td>0.9702 +/- 0.0003 [0.9694, 0.9710]</td>
+  <td>0.9227 +/- 0.0038 [0.9134, 0.9321]</td>
+  <td>0.7088 +/- 0.0006 [0.7074, 0.7102]</td>
+  <td>0.8017 +/- 0.0017 [0.7974, 0.8060]</td>
+  <td>0.9754 +/- 0.0001 [0.9751, 0.9757]</td>
+  <td>0.8770 +/- 0.0002 [0.8765, 0.8774]</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Table 8. E5 paired held-out comparisons by strategy and meta-learner.</strong></p>
+<p>| Strategy / meta-learner | Test precision | Test recall | Test F1 | McNemar p | DeLong p | Verdict vs. baseline |
+|---|---:|---:|---:|---|
+| Class weight / LogitBoost-style | 94.42% | 66.65% | 78.14% | 1.57e-38 | 3.29e-35 | Mixed: higher precision/F1 and ranking, lower recall |
+| Class weight / Logistic regression | 83.84% | 72.94% | 78.01% | 1.10e-19 | 4.32e-35 | Better on measured accuracy, precision, recall, F1 and ranking; significant paired differences |
+| ROS / LogitBoost-style | 94.70% | 66.24% | 77.95% | 9.60e-40 | 6.49e-37 | Mixed: higher precision/F1 and ranking, lower recall |
+| ROS / Logistic regression | 83.48% | 72.82% | 77.79% | 1.13e-19 | 7.45e-35 | Better on measured accuracy, precision, recall, F1 and ranking; significant paired differences |
+| SMOTE / LogitBoost-style | 97.66% | 66.35% | 79.02% | 1.37e-45 | 3.06e-17 | Mixed: higher precision/F1, lower recall; ROC-AUC/PR-AUC lower than baseline |
+| SMOTE / Logistic regression | 90.55% | 69.35% | 78.55% | 9.71e-33 | 2.31e-18 | Mixed: higher F1 and PR-AUC, lower recall and ROC-AUC |</p>
+<p>All paired tests here have p &lt; 0.05, but conclusions remain metric-specific;
+statistical significance does not make a strategy universally superior. The
+CV intervals are the primary stability evidence, while the held-out comparison
+uses a single fixed test split.</p>
+<h3>E2 Threshold Operating Points</h3>
+<p>E2 selected thresholds on a group-safe validation partition cut from the
+training split only. The selected thresholds were then frozen and evaluated
+once on the untouched 20,001-row test set. The default row below was recomputed
+from the cached test scores without refitting.</p>
+<p><strong>Table 9. E2 frozen threshold operating points on the held-out diabetes test set.</strong></p>
+<table>
+<thead>
+<tr>
+  <th>Operating point</th>
+  <th style="text-align:right">Frozen threshold</th>
+  <th style="text-align:right">Precision</th>
+  <th style="text-align:right">Recall</th>
+  <th style="text-align:right">F1</th>
+  <th style="text-align:right">Specificity</th>
+  <th style="text-align:right">Balanced accuracy</th>
+  <th>Confusion matrix [TN, FP, FN, TP]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Default baseline</td>
+  <td style="text-align:right">0.500000</td>
+  <td style="text-align:right">74.72%</td>
+  <td style="text-align:right">70.06%</td>
+  <td style="text-align:right">72.31%</td>
+  <td style="text-align:right">97.80%</td>
+  <td style="text-align:right">83.93%</td>
+  <td>[17,898, 403, 509, 1,191]</td>
+</tr>
+<tr>
+  <td>Validation max-F1</td>
+  <td style="text-align:right">0.613937</td>
+  <td style="text-align:right">76.46%</td>
+  <td style="text-align:right">68.76%</td>
+  <td style="text-align:right">72.41%</td>
+  <td style="text-align:right">98.03%</td>
+  <td style="text-align:right">83.40%</td>
+  <td>[17,941, 360, 531, 1,169]</td>
+</tr>
+<tr>
+  <td>Validation recall &gt;= 0.90</td>
+  <td style="text-align:right">0.081557</td>
+  <td style="text-align:right">46.49%</td>
+  <td style="text-align:right">88.88%</td>
+  <td style="text-align:right">61.05%</td>
+  <td style="text-align:right">90.50%</td>
+  <td style="text-align:right">89.69%</td>
+  <td>[16,562, 1,739, 189, 1,511]</td>
+</tr>
+</tbody>
+</table>
+<p>Max-F1 thresholding produced no meaningful gain over the 72.31% baseline F1:
+it reached 72.41% while recall fell from 70.06% to 68.76%. The recall-target
+variant improved recall by 18.82 percentage points but reduced precision by
+28.23 points and F1 by 11.26 points. It generated 1,336 additional false
+alarms for 320 additional true positives, about 4.2 false alarms per additional
+case caught. The validation target of 0.90 recall was not fully preserved on the
+test set (88.88%). These are operating-point trade-offs, not an overall model
+improvement. Because ROS changes the training class prior and the probabilities
+are uncalibrated, the best-F1 threshold being 0.61 should not be interpreted as
+a calibrated risk probability; calibration is a later PaRSEL+ stage.</p>
+<h3>Phase 1 Reducer and Sampler Results</h3>
+<p>Primary Phase 1 runs use the paper-faithful 79,999/20,001 split, train-only
+preprocessing and balancing, seed 42, and the paper-parameter PaRSEL surrogate.
+The table reports key rows needed to assess the paper's rounded claims.</p>
+<p><strong>Table 10. Phase 1 sampler and reducer results compared with the paper.</strong></p>
+<table>
+<thead>
+<tr>
+  <th>Configuration</th>
+  <th>Paper accuracy / precision / recall / F1</th>
+  <th>Ours accuracy / precision / recall / F1</th>
+  <th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>ROS, no reduction</td>
+  <td>97% / about 99% / about 67-70% / about 80%</td>
+  <td>95.44% / 74.72% / 70.06% / 72.31%</td>
+  <td>Not reproduced; split and preprocessing differ</td>
+</tr>
+<tr>
+  <td>ROS + RFE</td>
+  <td>97% / about 99% / about 67-70% / about 80%</td>
+  <td>95.44% / 74.72% / 70.06% / 72.31%</td>
+  <td>Same as baseline because RFE retained all 8 features</td>
+</tr>
+<tr>
+  <td>SMOTE + RFE</td>
+  <td>97% / about 99% / about 77% / about 80%</td>
+  <td>96.77% / 91.49% / 68.29% / 78.21%</td>
+  <td>Partially reproduced; recall differs</td>
+</tr>
+<tr>
+  <td>ADASYN + RFE</td>
+  <td>97% / about 99% / about 67% / about 81%</td>
+  <td>96.73% / 91.05% / 68.24% / 78.01%</td>
+  <td>Partially reproduced; accuracy/F1 near, precision/recall split differs</td>
+</tr>
+<tr>
+  <td>ROS + LDA</td>
+  <td>97% / about 99% / about 67-70% / about 80%</td>
+  <td>90.16% / 43.83% / 56.00% / 49.17%</td>
+  <td>Not reproduced; one-component LDA loses useful signal in this setup</td>
+</tr>
+</tbody>
+</table>
+<p>The RFE v3 fit selected all 8 predictors under ROS, SMOTE, and ADASYN. Thus,
+the ROS RFE equality with the no-reduction result is expected and is not a
+mislabelled baseline. The earlier v2 rows remain in the append-only log as
+failed evidence: the imputer received a zero-row validation frame. The v3 path
+uses an actual training row to establish the transformed input shape.</p>
+<p>Corrected RFE v3 held-out paired checks compare the PaRSEL stack with its
+standalone LogitBoost-style surrogate on the same test rows:</p>
+<p><strong>Table 11. Paired stack-versus-surrogate tests for corrected RFE runs.</strong></p>
+<table>
+<thead>
+<tr>
+  <th>Sampler</th>
+  <th>Selected features</th>
+  <th style="text-align:right">McNemar p</th>
+  <th style="text-align:right">DeLong p</th>
+  <th>Interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>SMOTE</td>
+  <td>all 8 predictors</td>
+  <td style="text-align:right">0.234</td>
+  <td style="text-align:right">1.30e-7</td>
+  <td>No detectable difference in binary errors; surrogate ROC-AUC is higher (0.9755 vs. 0.9705)</td>
+</tr>
+<tr>
+  <td>ADASYN</td>
+  <td>all 8 predictors</td>
+  <td style="text-align:right">0.490</td>
+  <td style="text-align:right">3.20e-7</td>
+  <td>No detectable difference in binary errors; surrogate ROC-AUC is higher (0.9741 vs. 0.9693)</td>
+</tr>
+</tbody>
+</table>
+<p>The McNemar results do not support ranking accuracy or binary predictions.
+DeLong does find higher surrogate ROC-AUC on this one test split. The small
+F1 differences are descriptive; no paired F1 significance test was run. The
+paired p-values and RFE feature metadata are also saved in
+<code>results/phase1_rfe_paired_tests.csv</code>.</p>
+<p>Phase 1 integrity checks use <code>results/all_runs.csv</code>. The log has 142 rows
+(93 <code>ok</code>, 49 <code>failed</code>); the Phase 1 baseline subset has 126 rows (77 <code>ok</code>, 49
+<code>failed</code>). All 49 keyed failures have a reason, including the RFE v2 bug,
+unavailable specialized samplers, and the interrupted ROS+FA PaRSEL fit. The
+24 RFE v3 rows have unique keys (18 <code>ok</code>, 6 unavailable-sampler failures).
+There are two duplicated key groups: a repeated LDA diagnostic key and the
+FA2 surrogate row repeated during an interrupted/restarted sweep. These remain
+visible in the append-only log. ProWRAS, LoRAS, MWMOTE, and RWOS were unavailable
+because the optional package import lacked <code>metric-learn</code>; no substitute was
+used.
+Borderline-SMOTE+RFE was skipped after time-boxing the priority grid; no result
+is claimed for that cell.</p>
+<p>The 49 failed rows break down by recorded cause as follows:</p>
+<p><strong>Table 12. Phase 1 failed rows grouped by recorded cause.</strong></p>
+<table>
+<thead>
+<tr>
+  <th>Failure cause</th>
+  <th style="text-align:right">Rows</th>
+  <th>Handling</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>RFE empty-validation bug (<code>shape=(0, 6)</code>)</td>
+  <td style="text-align:right">18</td>
+  <td>Preserved as failed; corrected reruns use v3 keys</td>
+</tr>
+<tr>
+  <td>Specialized sampler unavailable (<code>smote-variants</code> import failure)</td>
+  <td style="text-align:right">30</td>
+  <td>Marked unavailable; no substitute used</td>
+</tr>
+<tr>
+  <td>Interrupted Factor Analysis PaRSEL stack</td>
+  <td style="text-align:right">1</td>
+  <td>Timed out without checkpoint; no result inferred</td>
+</tr>
+</tbody>
+</table>
+<h3>Factor Analysis Time-boxed Check</h3>
+<p>The earlier ROS+FA PaRSEL stack exceeded ten minutes and was interrupted, so
+there is no PaRSEL conclusion for that configuration. The bounded follow-up
+fits the five standalone models only (PAC, Ridge, SGD, XGBoost, and the
+LogitBoost-style surrogate), on explicitly scaled features, with ROS and 2, 4,
+and 6 FA components. Accuracy by model and component count is:</p>
+<p><strong>Table 13. Standalone Factor Analysis results by component count.</strong></p>
+<table>
+<thead>
+<tr>
+  <th>Standalone model</th>
+  <th style="text-align:right">2 components</th>
+  <th style="text-align:right">4 components</th>
+  <th style="text-align:right">6 components</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>PAC</td>
+  <td style="text-align:right">77.19%</td>
+  <td style="text-align:right">87.96%</td>
+  <td style="text-align:right">88.49%</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td style="text-align:right">77.46%</td>
+  <td style="text-align:right">88.87%</td>
+  <td style="text-align:right">89.05%</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td style="text-align:right">48.92%</td>
+  <td style="text-align:right">76.24%</td>
+  <td style="text-align:right">73.43%</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td style="text-align:right">78.09%</td>
+  <td style="text-align:right">88.04%</td>
+  <td style="text-align:right">89.07%</td>
+</tr>
+<tr>
+  <td>LogitBoost-style surrogate</td>
+  <td style="text-align:right">81.16%</td>
+  <td style="text-align:right">90.09%</td>
+  <td style="text-align:right">91.17%</td>
+</tr>
+</tbody>
+</table>
+<p>SGD accuracy with two FA components is 48.92%; the other standalone models do
+not show a comparable collapse. The FA verdict is <strong>partially reproduced: SGD
+at 2 components only</strong>. This is not a like-for-like PaRSEL comparison; the
+previous ROS+FA PaRSEL stack timed out. Test scores and predictions are in
+<code>results/phase1_fa_predictions.csv</code>.</p>
+<h3>E6 Probability Calibration</h3>
+<p>E6 used E2's training-derived validation scores to fit Platt (sigmoid) and
+isotonic calibrators, then evaluated once on the fixed held-out test scores.
+Thresholds were reselected on validation scores after calibration.</p>
+<p><strong>Table 14. E6 held-out calibration metrics and threshold comparisons.</strong></p>
+<table>
+<thead>
+<tr>
+  <th>Calibration</th>
+  <th style="text-align:right">Test Brier score</th>
+  <th>Max-F1 threshold / F1</th>
+  <th>Recall-target threshold / recall / precision</th>
+  <th>Verdict vs. E2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>E2 uncalibrated</td>
+  <td style="text-align:right">0.03889</td>
+  <td>0.61394 / 72.41%</td>
+  <td>0.08156 / 88.88% / 46.49%</td>
+  <td>Reference</td>
+</tr>
+<tr>
+  <td>Platt</td>
+  <td style="text-align:right">0.03976</td>
+  <td>0.62368 / 72.41%</td>
+  <td>0.02882 / 88.88% / 46.49%</td>
+  <td>No Brier improvement; selected predictions unchanged</td>
+</tr>
+<tr>
+  <td>Isotonic</td>
+  <td style="text-align:right">0.03749</td>
+  <td>0.44231 / 72.41%</td>
+  <td>0.10897 / 89.24% / 45.60%</td>
+  <td>Brier improves by 0.00140; max-F1 predictions unchanged</td>
+</tr>
+</tbody>
+</table>
+<p>Reliability diagrams and threshold details are saved in <code>results/e6_*</code>.
+Isotonic calibration modestly improves Brier score but does not improve the
+selected max-F1 operating point. These point estimates use one held-out split;
+no interval or paired significance test was saved for the Brier differences,
+so they are descriptive and do not establish a calibration improvement.</p>
+<h2>Final Diabetes Model and Frozen Thresholds</h2>
+<p>The final configuration was selected using saved E1/E4/E5 training-side CV
+evidence only: mean F1 0.8122 (95% t CI 0.8097–0.8147) for SMOTE plus the
+gradient-boosting LogitBoost-style meta-learner. RFE retained all eight input
+features and is treated as no reduction. Isotonic calibration was not selected
+because the available E6 evidence did not provide a candidate-matched
+training-only CV comparison. The saved artifact is a SMOTE-resampled PaRSEL
+stack with PAC, Ridge, SGD, and XGBoost base models and a gradient-boosting
+surrogate meta-learner; this is a full four-base stack, not a standalone
+surrogate.</p>
+<p>The max-F1 default threshold was frozen at 0.586495 on the group-safe
+validation partition within training. The screening threshold was 0.108906,
+the highest validation threshold satisfying recall &gt;= 0.90. The app defaults
+to max-F1 because it is the F1-selected operating point; the screening point
+is an explicit high-recall alternative. Both thresholds were set before the
+untouched test evaluation. Scores are uncalibrated.</p>
+<p><strong>Table 15. Final diabetes model held-out metrics at both frozen thresholds.</strong></p>
+<table>
+<thead>
+<tr>
+  <th>Operating point</th>
+  <th style="text-align:right">Threshold</th>
+  <th style="text-align:right">Accuracy</th>
+  <th style="text-align:right">Precision</th>
+  <th style="text-align:right">Recall</th>
+  <th style="text-align:right">F1</th>
+  <th style="text-align:right">Specificity</th>
+  <th style="text-align:right">Balanced accuracy</th>
+  <th style="text-align:right">ROC-AUC</th>
+  <th style="text-align:right">PR-AUC</th>
+  <th style="text-align:right">Brier</th>
+  <th>Confusion [TN, FP, FN, TP]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Final max-F1 (default)</td>
+  <td style="text-align:right">0.586495</td>
+  <td style="text-align:right">0.969452</td>
+  <td style="text-align:right">0.968992</td>
+  <td style="text-align:right">0.661765</td>
+  <td style="text-align:right">0.786438</td>
+  <td style="text-align:right">0.998033</td>
+  <td style="text-align:right">0.829899</td>
+  <td style="text-align:right">0.970952</td>
+  <td style="text-align:right">0.856374</td>
+  <td style="text-align:right">0.025486</td>
+  <td>[18,265, 36, 575, 1,125]</td>
+</tr>
+<tr>
+  <td>Final validation recall &gt;= 0.90</td>
+  <td style="text-align:right">0.108906</td>
+  <td style="text-align:right">0.915154</td>
+  <td style="text-align:right">0.500507</td>
+  <td style="text-align:right">0.870588</td>
+  <td style="text-align:right">0.635602</td>
+  <td style="text-align:right">0.919294</td>
+  <td style="text-align:right">0.894941</td>
+  <td style="text-align:right">0.970952</td>
+  <td style="text-align:right">0.856374</td>
+  <td style="text-align:right">0.025486</td>
+  <td>[16,824, 1,477, 220, 1,480]</td>
+</tr>
+</tbody>
+</table>
+<p>The validation recall target was not preserved on test: recall was 87.06% at
+the screening threshold. Compared with the Phase 1 baseline, the final model
+has higher precision and F1 at max-F1 but lower recall and balanced accuracy;
+the paired tests detect a difference, so the evidence is a metric trade-off,
+not categorical superiority.</p>
+<p><strong>Table 16. Paired comparison of the final diabetes model with the baseline thresholds.</strong></p>
+<table>
+<thead>
+<tr>
+  <th>Test operating point</th>
+  <th style="text-align:right">Threshold</th>
+  <th style="text-align:right">Precision</th>
+  <th style="text-align:right">Recall</th>
+  <th style="text-align:right">F1</th>
+  <th style="text-align:right">McNemar p vs final max-F1</th>
+  <th style="text-align:right">DeLong p vs final max-F1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Phase 1 baseline default</td>
+  <td style="text-align:right">0.500000</td>
+  <td style="text-align:right">0.747177</td>
+  <td style="text-align:right">0.700588</td>
+  <td style="text-align:right">0.723133</td>
+  <td style="text-align:right">7.69e-41</td>
+  <td style="text-align:right">1.39e-19</td>
+</tr>
+<tr>
+  <td>Phase 1 baseline own max-F1</td>
+  <td style="text-align:right">0.613937</td>
+  <td style="text-align:right">0.764552</td>
+  <td style="text-align:right">0.687647</td>
+  <td style="text-align:right">0.724063</td>
+  <td style="text-align:right">1.40e-38</td>
+  <td style="text-align:right">1.39e-19</td>
+</tr>
+</tbody>
+</table>
+<p>These comparisons reuse each model's single saved score vector and the same
+untouched test rows. The baseline's own max-F1 threshold is included to show
+that the comparison does not depend on leaving the baseline at 0.5.</p>
+<h2>E7: SHAP and Subgroup Metrics</h2>
+<p>SHAP <code>PermutationExplainer</code> summarized 500 deterministic held-out test rows;
+its background came from 50 training rows. Categorical inputs were passed
+through the fitted encoder and the SHAP wrapper was checked against the saved
+pipeline's predictions. Summary, waterfall, and age-dependence plots are in
+<code>docs/figures/</code>. Subgroup metrics below are descriptive calculations from the
+same one-time test prediction file, not new model fits or threshold selection.</p>
+<p><img src="figures/e7_shap_summary.png" alt="Figure 1. E7 SHAP summary plot from the 500-row held-out sample." /></p>
+<p><img src="figures/e7_shap_waterfall.png" alt="Figure 2. E7 SHAP waterfall explanation for one held-out example." /></p>
+<p><img src="figures/e7_shap_dependence_age.png" alt="Figure 3. E7 SHAP dependence plot for age." /></p>
+<p><strong>Table 17. E7 subgroup metrics by gender and age band at both operating thresholds.</strong></p>
+<table>
+<thead>
+<tr>
+  <th>Threshold</th>
+  <th>Group</th>
+  <th style="text-align:right">n / positives / negatives</th>
+  <th style="text-align:right">Precision</th>
+  <th style="text-align:right">Recall</th>
+  <th style="text-align:right">F1</th>
+  <th style="text-align:right">False-positive rate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>max-F1</td>
+  <td>Female</td>
+  <td style="text-align:right">11,685 / 894 / 10,791</td>
+  <td style="text-align:right">0.9603</td>
+  <td style="text-align:right">0.6756</td>
+  <td style="text-align:right">0.7932</td>
+  <td style="text-align:right">0.0023</td>
+</tr>
+<tr>
+  <td>max-F1</td>
+  <td>Male</td>
+  <td style="text-align:right">8,313 / 806 / 7,507</td>
+  <td style="text-align:right">0.9793</td>
+  <td style="text-align:right">0.6464</td>
+  <td style="text-align:right">0.7788</td>
+  <td style="text-align:right">0.0015</td>
+</tr>
+<tr>
+  <td>max-F1</td>
+  <td>Other</td>
+  <td style="text-align:right">3 / 0 / 3</td>
+  <td style="text-align:right">0.0000</td>
+  <td style="text-align:right">0.0000</td>
+  <td style="text-align:right">0.0000</td>
+  <td style="text-align:right">0.0000</td>
+</tr>
+<tr>
+  <td>max-F1</td>
+  <td>under 40</td>
+  <td style="text-align:right">9,109 / 146 / 8,963</td>
+  <td style="text-align:right">0.8990</td>
+  <td style="text-align:right">0.6096</td>
+  <td style="text-align:right">0.7265</td>
+  <td style="text-align:right">0.0011</td>
+</tr>
+<tr>
+  <td>max-F1</td>
+  <td>age 40–59</td>
+  <td style="text-align:right">5,942 / 599 / 5,343</td>
+  <td style="text-align:right">0.9747</td>
+  <td style="text-align:right">0.6444</td>
+  <td style="text-align:right">0.7759</td>
+  <td style="text-align:right">0.0019</td>
+</tr>
+<tr>
+  <td>max-F1</td>
+  <td>age 60+</td>
+  <td style="text-align:right">4,950 / 955 / 3,995</td>
+  <td style="text-align:right">0.9760</td>
+  <td style="text-align:right">0.6806</td>
+  <td style="text-align:right">0.8020</td>
+  <td style="text-align:right">0.0040</td>
+</tr>
+<tr>
+  <td>screening</td>
+  <td>Female</td>
+  <td style="text-align:right">11,685 / 894 / 10,791</td>
+  <td style="text-align:right">0.5003</td>
+  <td style="text-align:right">0.8725</td>
+  <td style="text-align:right">0.6360</td>
+  <td style="text-align:right">0.0722</td>
+</tr>
+<tr>
+  <td>screening</td>
+  <td>Male</td>
+  <td style="text-align:right">8,313 / 806 / 7,507</td>
+  <td style="text-align:right">0.5007</td>
+  <td style="text-align:right">0.8685</td>
+  <td style="text-align:right">0.6352</td>
+  <td style="text-align:right">0.0930</td>
+</tr>
+<tr>
+  <td>screening</td>
+  <td>Other</td>
+  <td style="text-align:right">3 / 0 / 3</td>
+  <td style="text-align:right">0.0000</td>
+  <td style="text-align:right">0.0000</td>
+  <td style="text-align:right">0.0000</td>
+  <td style="text-align:right">0.0000</td>
+</tr>
+<tr>
+  <td>screening</td>
+  <td>under 40</td>
+  <td style="text-align:right">9,109 / 146 / 8,963</td>
+  <td style="text-align:right">0.7239</td>
+  <td style="text-align:right">0.6644</td>
+  <td style="text-align:right">0.6929</td>
+  <td style="text-align:right">0.0041</td>
+</tr>
+<tr>
+  <td>screening</td>
+  <td>age 40–59</td>
+  <td style="text-align:right">5,942 / 599 / 5,343</td>
+  <td style="text-align:right">0.5112</td>
+  <td style="text-align:right">0.8013</td>
+  <td style="text-align:right">0.6242</td>
+  <td style="text-align:right">0.0859</td>
+</tr>
+<tr>
+  <td>screening</td>
+  <td>age 60+</td>
+  <td style="text-align:right">4,950 / 955 / 3,995</td>
+  <td style="text-align:right">0.4793</td>
+  <td style="text-align:right">0.9455</td>
+  <td style="text-align:right">0.6361</td>
+  <td style="text-align:right">0.2456</td>
+</tr>
+</tbody>
+</table>
+<p>At the screening threshold, false-positive rate and recall vary by age band:
+the 60+ group has 24.56% FPR and 94.56% recall, while the under-40 group has
+0.41% FPR and 66.44% recall. The three-row “Other” gender category has no
+positive cases and is far too small for a meaningful subgroup conclusion.
+These are single-split descriptive disparities, not evidence of causation or
+clinical fairness. The full counts and both operating points are in
+<code>results/e7_subgroup_metrics.csv</code>.</p>
+<h2>Heart-Disease Extension: Table 12 Evaluation</h2>
+<p>This is a distinct extension of the diabetes reproduction. It uses only the
+tracked <code>data/cardio_train.csv</code> source with target <code>cardio</code>; no cleaned,
+merged, or glucose-derived-label file is used. The source audit, including the
+tracked commit, both file hashes, row/feature counts, class balance, null and
+duplicate checks, and plausibility flags, is in
+<a href="heart_data_audit.md"><code>docs/heart_data_audit.md</code></a>. The source has 70,000 rows
+and 11 predictors, while Table 12 describes approximately 50,000 examples and
+11 features. We retain all source rows because Table 12 does not specify a
+subsampling rule. Age is converted from days to years in derived split files;
+the raw tracked file remains unchanged.</p>
+<p>The <code>heart_cardio</code> split is stratified 80/20 with seed 42. Numeric clipping
+bounds are fit on training rows only, as are categorical encoders, scalers,
+LDA, RFE, and models. The paper-style grid follows split → train-fitted
+reduction → training-only balancing (when needed) → fit → untouched test
+evaluation. The stack uses the Table 2 base-model settings and a documented
+gradient-boosting LogitBoost-style surrogate. It is evaluated alongside PAC,
+Ridge, SGD, XGBoost, and that surrogate as standalone classifiers, for no
+reduction, LDA, and RFE. RFE selects eight of the sixteen encoded inputs.</p>
+<p>The source has 35,021 negative and 34,979 positive labels. Its train and test
+class gaps are both below 1%, so ROS, SMOTE, and ADASYN are skipped under the
+predeclared no-op rule; no balancing benefit is claimed. ProWRAS is unavailable
+because <code>smote_variants</code> cannot be imported in this environment. Thus, a
+ProWRAS+LDA reproduction cell cannot be run. The full model/sampler/reducer
+grid and unavailable cells are in <code>results/heart_experiments.csv</code>; 12 initial
+exploratory rows that did apply resampling are preserved but explicitly
+superseded and excluded from comparisons.</p>
+<h3>Paper-style results</h3>
+<p>The full append-only grid is in <code>results/heart_experiments.csv</code>. The Table 2
+model/sampler/reducer grid has 54 corrected paper-style rows, all successful;
+18 ProWRAS model/reducer cells are recorded unavailable. Because the source is already balanced, ROS, SMOTE, and
+ADASYN were skipped by the same predeclared no-op rule; therefore, the
+three sampler labels have identical measurements for each model/reducer.
+Tables below show one row per model and reducer. Confusion matrices use
+<code>[TN, FP, FN, TP]</code> at threshold 0.5.</p>
+<h4>No reduction</h4>
+<p><strong>Table 18. Heart-track paper-style results without dimensionality reduction.</strong></p>
+<table>
+<thead>
+<tr>
+  <th>Model</th>
+  <th style="text-align:right">Accuracy</th>
+  <th style="text-align:right">Precision</th>
+  <th style="text-align:right">Recall</th>
+  <th style="text-align:right">F1</th>
+  <th style="text-align:right">Specificity</th>
+  <th style="text-align:right">Balanced accuracy</th>
+  <th style="text-align:right">ROC-AUC</th>
+  <th style="text-align:right">PR-AUC</th>
+  <th style="text-align:right">Brier</th>
+  <th>Confusion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>LogitBoost-style surrogate</td>
+  <td style="text-align:right">0.7266</td>
+  <td style="text-align:right">0.7458</td>
+  <td style="text-align:right">0.6870</td>
+  <td style="text-align:right">0.7152</td>
+  <td style="text-align:right">0.7661</td>
+  <td style="text-align:right">0.7265</td>
+  <td style="text-align:right">0.7908</td>
+  <td style="text-align:right">0.7746</td>
+  <td style="text-align:right">0.1857</td>
+  <td>[5,366, 1,638, 2,190, 4,806]</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td style="text-align:right">0.7205</td>
+  <td style="text-align:right">0.7643</td>
+  <td style="text-align:right">0.6372</td>
+  <td style="text-align:right">0.6950</td>
+  <td style="text-align:right">0.8037</td>
+  <td style="text-align:right">0.7205</td>
+  <td style="text-align:right">0.7839</td>
+  <td style="text-align:right">0.7647</td>
+  <td style="text-align:right">0.1909</td>
+  <td>[5,629, 1,375, 2,538, 4,458]</td>
+</tr>
+<tr>
+  <td>PaRSEL stack</td>
+  <td style="text-align:right">0.7255</td>
+  <td style="text-align:right">0.7448</td>
+  <td style="text-align:right">0.6857</td>
+  <td style="text-align:right">0.7140</td>
+  <td style="text-align:right">0.7653</td>
+  <td style="text-align:right">0.7255</td>
+  <td style="text-align:right">0.7913</td>
+  <td style="text-align:right">0.7745</td>
+  <td style="text-align:right">0.1852</td>
+  <td>[5,360, 1,644, 2,199, 4,797]</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td style="text-align:right">0.7217</td>
+  <td style="text-align:right">0.7537</td>
+  <td style="text-align:right">0.6582</td>
+  <td style="text-align:right">0.7027</td>
+  <td style="text-align:right">0.7851</td>
+  <td style="text-align:right">0.7217</td>
+  <td style="text-align:right">0.7854</td>
+  <td style="text-align:right">0.7662</td>
+  <td style="text-align:right">0.2079</td>
+  <td>[5,499, 1,505, 2,391, 4,605]</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td style="text-align:right">0.7071</td>
+  <td style="text-align:right">0.7212</td>
+  <td style="text-align:right">0.6745</td>
+  <td style="text-align:right">0.6971</td>
+  <td style="text-align:right">0.7396</td>
+  <td style="text-align:right">0.7071</td>
+  <td style="text-align:right">0.7713</td>
+  <td style="text-align:right">0.7550</td>
+  <td style="text-align:right">0.2485</td>
+  <td>[5,180, 1,824, 2,277, 4,719]</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td style="text-align:right">0.7301</td>
+  <td style="text-align:right">0.7544</td>
+  <td style="text-align:right">0.6820</td>
+  <td style="text-align:right">0.7164</td>
+  <td style="text-align:right">0.7783</td>
+  <td style="text-align:right">0.7301</td>
+  <td style="text-align:right">0.7974</td>
+  <td style="text-align:right">0.7834</td>
+  <td style="text-align:right">0.1825</td>
+  <td>[5,451, 1,553, 2,225, 4,771]</td>
+</tr>
+</tbody>
+</table>
+<h4>LDA reduction</h4>
+<p><strong>Table 19. Heart-track paper-style results with LDA reduction.</strong></p>
+<table>
+<thead>
+<tr>
+  <th>Model</th>
+  <th style="text-align:right">Accuracy</th>
+  <th style="text-align:right">Precision</th>
+  <th style="text-align:right">Recall</th>
+  <th style="text-align:right">F1</th>
+  <th style="text-align:right">Specificity</th>
+  <th style="text-align:right">Balanced accuracy</th>
+  <th style="text-align:right">ROC-AUC</th>
+  <th style="text-align:right">PR-AUC</th>
+  <th style="text-align:right">Brier</th>
+  <th>Confusion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>LogitBoost-style surrogate</td>
+  <td style="text-align:right">0.7198</td>
+  <td style="text-align:right">0.7284</td>
+  <td style="text-align:right">0.7004</td>
+  <td style="text-align:right">0.7141</td>
+  <td style="text-align:right">0.7391</td>
+  <td style="text-align:right">0.7198</td>
+  <td style="text-align:right">0.7791</td>
+  <td style="text-align:right">0.7583</td>
+  <td style="text-align:right">0.1907</td>
+  <td>[5,177, 1,827, 2,096, 4,900]</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td style="text-align:right">0.7219</td>
+  <td style="text-align:right">0.7618</td>
+  <td style="text-align:right">0.6454</td>
+  <td style="text-align:right">0.6988</td>
+  <td style="text-align:right">0.7984</td>
+  <td style="text-align:right">0.7219</td>
+  <td style="text-align:right">0.7854</td>
+  <td style="text-align:right">0.7662</td>
+  <td style="text-align:right">0.1900</td>
+  <td>[5,592, 1,412, 2,481, 4,515]</td>
+</tr>
+<tr>
+  <td>PaRSEL stack</td>
+  <td style="text-align:right">0.7152</td>
+  <td style="text-align:right">0.7257</td>
+  <td style="text-align:right">0.6914</td>
+  <td style="text-align:right">0.7081</td>
+  <td style="text-align:right">0.7390</td>
+  <td style="text-align:right">0.7152</td>
+  <td style="text-align:right">0.7737</td>
+  <td style="text-align:right">0.7506</td>
+  <td style="text-align:right">0.1941</td>
+  <td>[5,176, 1,828, 2,159, 4,837]</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td style="text-align:right">0.7217</td>
+  <td style="text-align:right">0.7537</td>
+  <td style="text-align:right">0.6582</td>
+  <td style="text-align:right">0.7027</td>
+  <td style="text-align:right">0.7851</td>
+  <td style="text-align:right">0.7217</td>
+  <td style="text-align:right">0.7854</td>
+  <td style="text-align:right">0.7662</td>
+  <td style="text-align:right">0.2079</td>
+  <td>[5,499, 1,505, 2,391, 4,605]</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td style="text-align:right">0.7034</td>
+  <td style="text-align:right">0.6673</td>
+  <td style="text-align:right">0.8105</td>
+  <td style="text-align:right">0.7319</td>
+  <td style="text-align:right">0.5964</td>
+  <td style="text-align:right">0.7034</td>
+  <td style="text-align:right">0.7854</td>
+  <td style="text-align:right">0.7662</td>
+  <td style="text-align:right">0.2495</td>
+  <td>[4,177, 2,827, 1,326, 5,670]</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td style="text-align:right">0.7227</td>
+  <td style="text-align:right">0.7376</td>
+  <td style="text-align:right">0.6910</td>
+  <td style="text-align:right">0.7135</td>
+  <td style="text-align:right">0.7544</td>
+  <td style="text-align:right">0.7227</td>
+  <td style="text-align:right">0.7839</td>
+  <td style="text-align:right">0.7641</td>
+  <td style="text-align:right">0.1884</td>
+  <td>[5,284, 1,720, 2,162, 4,834]</td>
+</tr>
+</tbody>
+</table>
+<h4>RFE reduction</h4>
+<p>RFE kept 8 of 16 encoded inputs in every fitted RFE run.</p>
+<p><strong>Table 20. Heart-track paper-style results with RFE reduction.</strong></p>
+<table>
+<thead>
+<tr>
+  <th>Model</th>
+  <th style="text-align:right">Accuracy</th>
+  <th style="text-align:right">Precision</th>
+  <th style="text-align:right">Recall</th>
+  <th style="text-align:right">F1</th>
+  <th style="text-align:right">Specificity</th>
+  <th style="text-align:right">Balanced accuracy</th>
+  <th style="text-align:right">ROC-AUC</th>
+  <th style="text-align:right">PR-AUC</th>
+  <th style="text-align:right">Brier</th>
+  <th>Confusion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>LogitBoost-style surrogate</td>
+  <td style="text-align:right">0.7255</td>
+  <td style="text-align:right">0.7439</td>
+  <td style="text-align:right">0.6874</td>
+  <td style="text-align:right">0.7145</td>
+  <td style="text-align:right">0.7636</td>
+  <td style="text-align:right">0.7255</td>
+  <td style="text-align:right">0.7878</td>
+  <td style="text-align:right">0.7679</td>
+  <td style="text-align:right">0.1867</td>
+  <td>[5,348, 1,656, 2,187, 4,809]</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td style="text-align:right">0.7204</td>
+  <td style="text-align:right">0.7658</td>
+  <td style="text-align:right">0.6346</td>
+  <td style="text-align:right">0.6941</td>
+  <td style="text-align:right">0.8061</td>
+  <td style="text-align:right">0.7204</td>
+  <td style="text-align:right">0.7841</td>
+  <td style="text-align:right">0.7652</td>
+  <td style="text-align:right">0.1909</td>
+  <td>[5,646, 1,358, 2,556, 4,440]</td>
+</tr>
+<tr>
+  <td>PaRSEL stack</td>
+  <td style="text-align:right">0.7256</td>
+  <td style="text-align:right">0.7397</td>
+  <td style="text-align:right">0.6955</td>
+  <td style="text-align:right">0.7170</td>
+  <td style="text-align:right">0.7556</td>
+  <td style="text-align:right">0.7256</td>
+  <td style="text-align:right">0.7895</td>
+  <td style="text-align:right">0.7717</td>
+  <td style="text-align:right">0.1861</td>
+  <td>[5,292, 1,712, 2,130, 4,866]</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td style="text-align:right">0.7209</td>
+  <td style="text-align:right">0.7526</td>
+  <td style="text-align:right">0.6578</td>
+  <td style="text-align:right">0.7020</td>
+  <td style="text-align:right">0.7840</td>
+  <td style="text-align:right">0.7209</td>
+  <td style="text-align:right">0.7848</td>
+  <td style="text-align:right">0.7648</td>
+  <td style="text-align:right">0.2081</td>
+  <td>[5,491, 1,513, 2,394, 4,602]</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td style="text-align:right">0.6419</td>
+  <td style="text-align:right">0.6352</td>
+  <td style="text-align:right">0.6657</td>
+  <td style="text-align:right">0.6501</td>
+  <td style="text-align:right">0.6181</td>
+  <td style="text-align:right">0.6419</td>
+  <td style="text-align:right">0.6920</td>
+  <td style="text-align:right">0.6970</td>
+  <td style="text-align:right">0.2490</td>
+  <td>[4,329, 2,675, 2,339, 4,657]</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td style="text-align:right">0.7300</td>
+  <td style="text-align:right">0.7512</td>
+  <td style="text-align:right">0.6874</td>
+  <td style="text-align:right">0.7179</td>
+  <td style="text-align:right">0.7726</td>
+  <td style="text-align:right">0.7300</td>
+  <td style="text-align:right">0.7957</td>
+  <td style="text-align:right">0.7778</td>
+  <td style="text-align:right">0.1831</td>
+  <td>[5,411, 1,593, 2,187, 4,809]</td>
+</tr>
+</tbody>
+</table>
+<h4>Table 12 comparison</h4>
+<p><strong>Table 21. Heart Table 12 values and closest measured comparisons.</strong></p>
+<p>| Configuration | Accuracy | Precision | Recall | F1 | Verdict |
+|---|---:|---:|---:|---|
+| Noor et al. Table 12: ProWRAS + LDA | 98% | 94% | 97% | 95% | Not comparable: ProWRAS is unavailable here, and the source contains 70,000 rather than approximately 50,000 rows. |
+| Closest available: PaRSEL + LDA, samplers skipped as no-ops | 71.52% | 72.57% | 69.14% | 70.81% | Not reproduced numerically; this is not the ProWRAS configuration. |
+| Final selected surrogate + RFE, max-F1 threshold | 70.53% | 67.08% | 80.57% | 73.21% | Not a configuration-matched comparison. |</p>
+<p>The reported Table 12 ProWRAS + LDA values are not reproduced by the available
+PaRSEL + LDA no-op comparison. The exact paper cell is <strong>not comparable</strong>
+because ProWRAS could not be imported and the source size differs. The full
+metrics and confusion matrices for every available configuration are in the
+CSV ledger.</p>
+<h3>Final heart model</h3>
+<p>Final model selection compared 18 train-only CV candidates using stratified
+3-fold CV inside the training split; the selection score was mean F1 at score threshold 0.5. The
+CV ranking is:</p>
+<p><strong>Table 22. Training-only CV ranking used to select the final heart model.</strong></p>
+<table>
+<thead>
+<tr>
+  <th>Model</th>
+  <th>Reducer</th>
+  <th style="text-align:right">Mean CV F1</th>
+  <th style="text-align:right">Fold SD</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>XGBoost</td>
+  <td>RFE</td>
+  <td style="text-align:right">0.7243</td>
+  <td style="text-align:right">0.0062</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>LDA</td>
+  <td style="text-align:right">0.7230</td>
+  <td style="text-align:right">0.0054</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>none</td>
+  <td style="text-align:right">0.7222</td>
+  <td style="text-align:right">0.0070</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>RFE</td>
+  <td style="text-align:right">0.7200</td>
+  <td style="text-align:right">0.0041</td>
+</tr>
+<tr>
+  <td>LogitBoost_surrogate</td>
+  <td>RFE</td>
+  <td style="text-align:right">0.7192</td>
+  <td style="text-align:right">0.0063</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>none</td>
+  <td style="text-align:right">0.7177</td>
+  <td style="text-align:right">0.0043</td>
+</tr>
+<tr>
+  <td>LogitBoost-style surrogate</td>
+  <td>none</td>
+  <td style="text-align:right">0.7172</td>
+  <td style="text-align:right">0.0061</td>
+</tr>
+<tr>
+  <td>LogitBoost-style surrogate</td>
+  <td>LDA</td>
+  <td style="text-align:right">0.7171</td>
+  <td style="text-align:right">0.0054</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>LDA</td>
+  <td style="text-align:right">0.7080</td>
+  <td style="text-align:right">0.0039</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>none</td>
+  <td style="text-align:right">0.7080</td>
+  <td style="text-align:right">0.0040</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>RFE</td>
+  <td style="text-align:right">0.7079</td>
+  <td style="text-align:right">0.0051</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>LDA</td>
+  <td style="text-align:right">0.7016</td>
+  <td style="text-align:right">0.0042</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>LDA</td>
+  <td style="text-align:right">0.7013</td>
+  <td style="text-align:right">0.0284</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>none</td>
+  <td style="text-align:right">0.6987</td>
+  <td style="text-align:right">0.0046</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>RFE</td>
+  <td style="text-align:right">0.6970</td>
+  <td style="text-align:right">0.0040</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>LDA</td>
+  <td style="text-align:right">0.6413</td>
+  <td style="text-align:right">0.1681</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>none</td>
+  <td style="text-align:right">0.6367</td>
+  <td style="text-align:right">0.0141</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>RFE</td>
+  <td style="text-align:right">0.6327</td>
+  <td style="text-align:right">0.0339</td>
+</tr>
+</tbody>
+</table>
+<p>The top-ranked XGBoost + RFE candidate exceeded the 600-second limit during
+its full-training fit and was killed. XGBoost + LDA timed out on full training;
+XGBoost without reduction and PaRSEL + RFE timed out on their validation fits.
+These failed attempts are preserved in the CSV. The selected heart model is
+<strong>LogitBoost-style surrogate + RFE</strong>, the next highest-CV-F1 configuration
+whose validation and full-training fits completed within the limit. Thus the
+final model is a standalone surrogate with RFE, not the full PaRSEL stack.
+Its selection evidence is <code>Selected heart configuration: LogitBoost_surrogate + RFE; mean CV F1 0.7192</code>.</p>
+<p>Max-F1 and screening thresholds were frozen on the validation partition from
+training only. The app defaults to max-F1 because it maximizes validation F1;
+the screening choice uses the highest threshold achieving at least 0.90
+validation recall.</p>
+<p><strong>Table 23. Final heart model held-out metrics at both frozen thresholds.</strong></p>
+<table>
+<thead>
+<tr>
+  <th>Operating point</th>
+  <th style="text-align:right">Threshold</th>
+  <th style="text-align:right">Accuracy</th>
+  <th style="text-align:right">Precision</th>
+  <th style="text-align:right">Recall</th>
+  <th style="text-align:right">F1</th>
+  <th style="text-align:right">Specificity</th>
+  <th style="text-align:right">Balanced accuracy</th>
+  <th style="text-align:right">ROC-AUC</th>
+  <th style="text-align:right">PR-AUC</th>
+  <th style="text-align:right">Brier</th>
+  <th>Confusion [TN, FP, FN, TP]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Final max-F1 (default)</td>
+  <td style="text-align:right">0.369733</td>
+  <td style="text-align:right">0.705286</td>
+  <td style="text-align:right">0.670752</td>
+  <td style="text-align:right">0.805746</td>
+  <td style="text-align:right">0.732078</td>
+  <td style="text-align:right">0.604940</td>
+  <td style="text-align:right">0.705343</td>
+  <td style="text-align:right">0.787826</td>
+  <td style="text-align:right">0.767932</td>
+  <td style="text-align:right">0.186716</td>
+  <td>[4,237, 2,767, 1,359, 5,637]</td>
+</tr>
+<tr>
+  <td>Final validation recall &gt;= 0.90</td>
+  <td style="text-align:right">0.258559</td>
+  <td style="text-align:right">0.652500</td>
+  <td style="text-align:right">0.601874</td>
+  <td style="text-align:right">0.899800</td>
+  <td style="text-align:right">0.721283</td>
+  <td style="text-align:right">0.405483</td>
+  <td style="text-align:right">0.652641</td>
+  <td style="text-align:right">0.787826</td>
+  <td style="text-align:right">0.767932</td>
+  <td style="text-align:right">0.186716</td>
+  <td>[2,840, 4,164, 701, 6,295]</td>
+</tr>
+</tbody>
+</table>
+<p>The validation recall target was not preserved on test: screening recall was
+89.98%. The final model's 70.53% accuracy is well below Table 12's reported
+98%. Plausible, unisolated reasons include the 70,000-row source versus the
+paper's approximate 50,000, unavailable ProWRAS, train-only preprocessing and
+reducer fitting, and differences in the paper's incompletely specified split
+and implementation. These factors are not proven causes. No test-driven
+tuning was done. The final test was evaluated once after saving the frozen
+pipeline; its predictions and both threshold rows are stored in
+<code>results/heart_model_test_predictions.csv</code> and
+<code>results/heart_experiments.csv</code>.</p>
+<h3>Effect of data cleaning</h3>
+<p><code>clean_v1</code> is a separate, pre-registered cleaning comparison, not a reproduction
+of Table 12. Its fixed rules are in <code>docs/cleaning_rules_v1.md</code> and their JSON
+SHA-256 is <code>bafc8c1d87cd18f4b9d12e6c28d88239513f61b1df2273eb1649efaacbd091d1</code>.
+The constants drop missing values, exact 12-column duplicates excluding <code>id</code>,
+out-of-range systolic/diastolic pressure, non-positive pulse-pressure ordering,
+out-of-range height/weight, and BMI outside 12--60. No percentile trimming is
+part of this version.</p>
+<table>
+<thead>
+<tr>
+  <th>Rule</th>
+  <th style="text-align:right">Removed in order</th>
+  <th style="text-align:right">Removed alone</th>
+  <th style="text-align:right">Rows remaining</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>R1 missing values</td>
+  <td style="text-align:right">0</td>
+  <td style="text-align:right">0</td>
+  <td style="text-align:right">70,000</td>
+</tr>
+<tr>
+  <td>R2 exact duplicates</td>
+  <td style="text-align:right">24</td>
+  <td style="text-align:right">24</td>
+  <td style="text-align:right">69,976</td>
+</tr>
+<tr>
+  <td>R3 <code>ap_hi</code> 70--250</td>
+  <td style="text-align:right">229</td>
+  <td style="text-align:right">229</td>
+  <td style="text-align:right">69,747</td>
+</tr>
+<tr>
+  <td>R4 <code>ap_lo</code> 40--150</td>
+  <td style="text-align:right">1,017</td>
+  <td style="text-align:right">1,034</td>
+  <td style="text-align:right">68,730</td>
+</tr>
+<tr>
+  <td>R5 <code>ap_hi &gt; ap_lo</code></td>
+  <td style="text-align:right">88</td>
+  <td style="text-align:right">1,236</td>
+  <td style="text-align:right">68,642</td>
+</tr>
+<tr>
+  <td>R6 height 120--220</td>
+  <td style="text-align:right">50</td>
+  <td style="text-align:right">53</td>
+  <td style="text-align:right">68,592</td>
+</tr>
+<tr>
+  <td>R7 weight 30--200</td>
+  <td style="text-align:right">6</td>
+  <td style="text-align:right">7</td>
+  <td style="text-align:right">68,586</td>
+</tr>
+<tr>
+  <td>R8 BMI 12--60</td>
+  <td style="text-align:right">25</td>
+  <td style="text-align:right">74</td>
+  <td style="text-align:right">68,561</td>
+</tr>
+</tbody>
+</table>
+<p>The final cleaned frame has 68,561 rows: 34,641 negative (50.53%) and 33,920
+positive (49.47%). This is far from 50,000 rows.</p>
+<p>Rows sharing all eleven predictor values were assigned as a group by a
+seed-42, five-fold <code>StratifiedGroupKFold</code> split, taking one fold as test.
+The raw partition is 55,999 train / 14,001 test; the cleaned subset is 54,820
+train / 13,741 test. The saved <code>clean_v1</code> assignment has zero shared predictor
+combinations between train and test. <code>raw_raw</code> trains and tests on raw rows. <code>clean_clean</code>
+trains and tests only on rows surviving R1--R8. <code>clean_rawtest</code> trains on the
+cleaned training subset but tests on every raw row in the same held-out
+predictor groups as <code>clean_clean</code>, including removed rows in those groups.
+Cleaning test rows therefore changes what the test set measures: B and C
+answer different questions.</p>
+<p>The table uses the earliest completed deterministic row for each logical
+configuration and operating point in <code>results/heart_clean_v1.csv</code>. Values in
+each cell are accuracy / precision / recall / F1 / specificity / ROC-AUC /
+PR-AUC / Brier. Thresholds were selected only on a group-safe training-side
+validation partition and then frozen.</p>
+<table>
+<thead>
+<tr>
+  <th>Configuration and frozen point</th>
+  <th>A raw_raw</th>
+  <th>B clean_clean</th>
+  <th>C clean_rawtest</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Surrogate + RFE, max-F1</td>
+  <td>0.6964 / 0.6523 / 0.8401 / 0.7344 / 0.5529 / 0.7954 / 0.7808 / 0.1834</td>
+  <td>0.7064 / 0.6678 / 0.8107 / 0.7323 / 0.6039 / 0.7932 / 0.7780 / 0.1845</td>
+  <td>0.7075 / 0.6713 / 0.8126 / 0.7352 / 0.6026 / 0.7937 / 0.7790 / 0.1842</td>
+</tr>
+<tr>
+  <td>Surrogate + RFE, recall &gt;= 0.90</td>
+  <td>0.6513 / 0.5997 / 0.9089 / 0.7226 / 0.3940 / 0.7954 / 0.7808 / 0.1834</td>
+  <td>0.6564 / 0.6028 / 0.8990 / 0.7217 / 0.4182 / 0.7932 / 0.7780 / 0.1845</td>
+  <td>0.6586 / 0.6069 / 0.8994 / 0.7247 / 0.4181 / 0.7937 / 0.7790 / 0.1842</td>
+</tr>
+<tr>
+  <td>XGBoost, max-F1</td>
+  <td>0.7157 / 0.6800 / 0.8143 / 0.7411 / 0.6173 / 0.8020 / 0.7911 / 0.1804</td>
+  <td>0.7163 / 0.6809 / 0.8044 / 0.7375 / 0.6297 / 0.8009 / 0.7898 / 0.1810</td>
+  <td>0.7174 / 0.6843 / 0.8066 / 0.7405 / 0.6284 / 0.8018 / 0.7927 / 0.1806</td>
+</tr>
+<tr>
+  <td>XGBoost, recall &gt;= 0.90</td>
+  <td>0.6612 / 0.6086 / 0.9017 / 0.7267 / 0.4210 / 0.8020 / 0.7911 / 0.1804</td>
+  <td>0.6644 / 0.6095 / 0.8979 / 0.7261 / 0.4349 / 0.8009 / 0.7898 / 0.1810</td>
+  <td>0.6667 / 0.6136 / 0.8989 / 0.7294 / 0.4347 / 0.8018 / 0.7927 / 0.1806</td>
+</tr>
+<tr>
+  <td>PaRSEL + LDA, max-F1</td>
+  <td>0.5929 / 0.5542 / 0.9464 / 0.6991 / 0.2398 / 0.7764 / 0.7619 / 0.1920</td>
+  <td>0.6736 / 0.6230 / 0.8646 / 0.7242 / 0.4860 / 0.7800 / 0.7581 / 0.1912</td>
+  <td>0.6750 / 0.6268 / 0.8642 / 0.7266 / 0.4861 / 0.7799 / 0.7609 / 0.1912</td>
+</tr>
+<tr>
+  <td>PaRSEL + LDA, recall &gt;= 0.90</td>
+  <td>0.5583 / 0.5318 / 0.9714 / 0.6873 / 0.1458 / 0.7764 / 0.7619 / 0.1920</td>
+  <td>0.6010 / 0.5574 / 0.9462 / 0.7015 / 0.2620 / 0.7800 / 0.7581 / 0.1912</td>
+  <td>0.6037 / 0.5615 / 0.9443 / 0.7043 / 0.2637 / 0.7799 / 0.7609 / 0.1912</td>
+</tr>
+<tr>
+  <td>PaRSEL + RFE, max-F1</td>
+  <td>0.6981 / 0.6566 / 0.8296 / 0.7331 / 0.5667 / 0.7910 / 0.7740 / 0.1853</td>
+  <td>0.7156 / 0.6813 / 0.8006 / 0.7361 / 0.6321 / 0.7947 / 0.7744 / 0.1835</td>
+  <td>0.7164 / 0.6846 / 0.8022 / 0.7387 / 0.6308 / 0.7951 / 0.7764 / 0.1833</td>
+</tr>
+<tr>
+  <td>PaRSEL + RFE, recall &gt;= 0.90</td>
+  <td>0.6497 / 0.5983 / 0.9104 / 0.7220 / 0.3894 / 0.7910 / 0.7740 / 0.1853</td>
+  <td>0.6475 / 0.5944 / 0.9088 / 0.7187 / 0.3908 / 0.7947 / 0.7744 / 0.1835</td>
+  <td>0.6497 / 0.5983 / 0.9094 / 0.7218 / 0.3903 / 0.7951 / 0.7764 / 0.1833</td>
+</tr>
+</tbody>
+</table>
+<p>The evaluation launcher was interrupted while terminal sessions were being
+monitored, which produced duplicate append-only submissions for several
+identical run keys and repeated test scoring. Those duplicate rows are kept
+for audit and are not used to choose any setting; they are a protocol failure
+for the affected reruns. The primary rows above are the earliest completed
+rows, and the duplicate-key anomaly is recorded in the ledger audit.</p>
+<p>&lt;!-- PAPER-PROTOCOL-REPLICATION:START --&gt;</p>
+<h2>Ledger evidence and protocol coverage</h2>
+<p>Coverage counts logical configurations, not raw rows or operating thresholds. The two protocol grids are separate. Duplicate configurations remain visible and prevent completion certification.</p>
+<table>
+<thead>
+<tr>
+  <th>Grid</th>
+  <th style="text-align:right">Raw rows</th>
+  <th style="text-align:right">Terminal cells</th>
+  <th style="text-align:right">Expected</th>
+  <th style="text-align:right">Missing</th>
+  <th style="text-align:right">Duplicate configurations</th>
+  <th style="text-align:right">Duplicate keys</th>
+  <th style="text-align:right">Unexpected cells</th>
+  <th>Terminal coverage complete</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>legacy</td>
+  <td style="text-align:right">59</td>
+  <td style="text-align:right">59</td>
+  <td style="text-align:right">1152</td>
+  <td style="text-align:right">1093</td>
+  <td style="text-align:right">0</td>
+  <td style="text-align:right">0</td>
+  <td style="text-align:right">0</td>
+  <td>no</td>
+</tr>
+<tr>
+  <td>audited_v2</td>
+  <td style="text-align:right">59</td>
+  <td style="text-align:right">59</td>
+  <td style="text-align:right">1152</td>
+  <td style="text-align:right">1093</td>
+  <td style="text-align:right">0</td>
+  <td style="text-align:right">0</td>
+  <td style="text-align:right">0</td>
+  <td>no</td>
+</tr>
+</tbody>
+</table>
+<h3>Prespecified PaRSEL + ROS + LDA comparisons</h3>
+<p><strong>paper protocol - not a valid generalisation estimate</strong> applies to A. Gaps are A minus C on the same track and seed, never a comparison of test-selected maxima.</p>
+<table>
+<thead>
+<tr>
+  <th>Track</th>
+  <th style="text-align:right">Seed</th>
+  <th>Status</th>
+  <th style="text-align:right">Accuracy gap A−C</th>
+  <th style="text-align:right">ROC-AUC gap A−C</th>
+  <th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>diabetes</td>
+  <td style="text-align:right">42</td>
+  <td>pending</td>
+  <td style="text-align:right">—</td>
+  <td style="text-align:right">—</td>
+  <td>missing matched A/C cells</td>
+</tr>
+<tr>
+  <td>diabetes</td>
+  <td style="text-align:right">0</td>
+  <td>pending</td>
+  <td style="text-align:right">—</td>
+  <td style="text-align:right">—</td>
+  <td>missing matched A/C cells</td>
+</tr>
+<tr>
+  <td>diabetes</td>
+  <td style="text-align:right">1</td>
+  <td>pending</td>
+  <td style="text-align:right">—</td>
+  <td style="text-align:right">—</td>
+  <td>missing matched A/C cells</td>
+</tr>
+<tr>
+  <td>diabetes</td>
+  <td style="text-align:right">2</td>
+  <td>pending</td>
+  <td style="text-align:right">—</td>
+  <td style="text-align:right">—</td>
+  <td>missing matched A/C cells</td>
+</tr>
+<tr>
+  <td>heart</td>
+  <td style="text-align:right">42</td>
+  <td>pending</td>
+  <td style="text-align:right">—</td>
+  <td style="text-align:right">—</td>
+  <td>missing matched A/C cells</td>
+</tr>
+</tbody>
+</table>
+<h3>Component evaluation ledger</h3>
+<p>Recorded rows: 8. Status counts: {'ok': 8}.
+Duplicate component run keys: 0. No component is selected by test performance.</p>
+<p>&lt;!-- PAPER-PROTOCOL-REPLICATION:END --&gt;</p>
+<h2>Limitations</h2>
+<ul>
+<li>The source contains 3,854 exact duplicate rows and repeated predictor combinations with conflicting labels. The primary variant retains all rows but groups identical predictors to prevent train/test contamination; deduplicated and predictor-grouped results remain separate.</li>
+<li>The positive class is approximately 8.5% of the primary test set. Accuracy can be misleading; PR-AUC, recall, precision, specificity, balanced accuracy, and confusion counts are reported alongside it.</li>
+<li>The primary Phase 1 baseline is a single seed-42 split and therefore does not measure between-seed variability. E1 adds repeated-seed CV for its listed model comparisons, but it does not turn every Phase 1 grid result into a multi-seed estimate.</li>
+<li>The group-safe primary split and 1.5-IQR train-fitted winsorization are leakage controls but are not specified by Noor et al.</li>
+<li>The LogitBoost-style additive logistic boosting model is a substitute, not canonical LogitBoost.</li>
+<li>The specialized sampler wheel could not import without <code>metric-learn</code>; ProWRAS, LoRAS, MWMOTE, and RWOS sampler comparisons are unavailable under the no-retry rule.</li>
+<li>The paper's title/target mismatch, omission of the term “diabetes,” inconsistent recall values, and incompletely specified split and runtime protocol limit numerical comparability.</li>
+<li>The cardiovascular source has 70,000 rows compared with Table 12's approximate 50,000; ProWRAS is unavailable. This makes a direct reproduction verdict for the Table 12 configuration inappropriate even when selected metrics are numerically close.</li>
+<li>The highest mean-F1 heart CV candidate, XGBoost + RFE (0.7243), exceeded the 600-second full-training fit limit. XGBoost + LDA also timed out during full training; XGBoost without reduction and PaRSEL + RFE timed out during validation fitting. The saved surrogate + RFE is the highest-CV candidate whose required fits completed within the limit, not the unconstrained top-ranked candidate.</li>
+<li>The validation-selected screening points trade specificity for recall. Diabetes screening specificity is 91.93%; heart screening specificity is 40.55%. In particular, the heart screening setting flags many negative cases, so its 89.98% test recall should not be presented without its confusion matrix and specificity.</li>
+<li>The dataset is observational and its source/population/labeling process may introduce subgroup and geographic biases. It is not a clinical dataset for diagnosis.</li>
+</ul>
+<h2>Threats to Validity</h2>
+<ul>
+<li>Duplicate rows and repeated predictor combinations can make a row-wise split
+optimistic; group-safe splitting is used as a control, but it differs from the
+paper's unspecified protocol.</li>
+<li>The test prevalence is about 8.5%, so accuracy and ROC-AUC can hide poor
+minority precision; PR-AUC and class-specific metrics are necessary.</li>
+<li>The paper's reducer ordering is ambiguous, and the project's train-only fit is
+intentionally more conservative. This can lower measured numbers while
+reducing leakage risk.</li>
+<li>The LogitBoost-style surrogate is not canonical LogitBoost, and unavailable
+specialized samplers cannot support configuration-matched claims.</li>
+<li>A single held-out split is not enough to establish general superiority;
+E1 intervals and paired tests improve stability evidence but do not replace
+an independent external evaluation.</li>
+</ul>
+<h2>Future Work</h2>
+<p>Current evaluation status is generated below from ledger rows. E8 is a separate shared-feature model, not validation of the saved final diabetes model. No new evaluation is claimed without a row.</p>
+<h3>Progress Snapshot</h3>
+<ul>
+<li><strong>Completed:</strong> leakage-aware diabetes data splits and baselines; Phase 1 priority experiments; E1 repeated-seed/statistical analysis; E2 threshold selection; E4 meta-learner comparison; E5 imbalance strategies; E6 calibration; E7 SHAP/subgroups; diabetes final model and demo; tracked-source heart/cardio audit, Table 12 grid, final model, model card, and two-track demo.</li>
+<li><strong>Still to do:</strong> E3 additional base learners and drop-one ablations, and E8 independent Pima validation.</li>
+<li><strong>Paper-grid coverage:</strong> partial. Failed and unavailable cells remain explicit; no percentage estimate is inferred from the prioritized subset.</li>
+<li><strong>Against the paper:</strong> the main-data baseline falls short on accuracy, precision, and F1 while recall is close. RFE retained all eight diabetes predictors. The required FA verdict is <strong>partially reproduced: SGD at 2 components only</strong>. One-component LDA does not reproduce the reported strong result in this train-only pipeline. PaRSEL's boosted meta-learner is not consistently better than logistic regression, and paired tests show no significant error difference but higher surrogate ROC-AUC for the RFE comparisons. Configuration and split differences mean these are reproduction comparisons, not proof that the paper's implementation is wrong.</li>
+</ul>
+<h2>References</h2>
+<ol>
+<li>A. Noor, N. Javaid, N. Alrajeh, B. Mansoor, A. Khaqan, and S. H. Bouk,
+“Heart Disease Prediction Using Stacking Model With Balancing Techniques
+and Dimensionality Reduction,” <em>IEEE Access</em>, vol. 11, 2023,
+doi: <a href="https://doi.org/10.1109/ACCESS.2023.3325681">10.1109/ACCESS.2023.3325681</a>.</li>
+</ol>
+<p>&lt;!-- GENERATED-PAPER-COMPARISON:START --&gt;</p>
+<h2>Generated paper Tables 3–12 and current evaluation status</h2>
+<p>Generated from <code>docs/generated/paper_comparison.json</code>; earlier report sections retain their frozen historical run scope. <code>ok</code> means a measured ledger row, not exact paper comparability or clinical validity. Missing cells read <strong>not run</strong>. Surrogate/true learners and reimplementations are explicit.</p>
+<ul>
+<li>E3 evaluation: planned — not run</li>
+<li>J8 training CV checkpoints: planned — not run</li>
+<li>J8 tuned evaluation: planned — not run</li>
+<li>E8 shared-feature evaluation: planned — not run</li>
+</ul>
+<h3>Published Table 3: current component comparison</h3>
+<p>Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averaging conventions are not fully specified. Paper times are raw printed strings; our fit timers and hardware differ.</p>
+<table>
+<thead>
+<tr>
+  <th>Model</th>
+  <th>Reducer</th>
+  <th>Variant</th>
+  <th style="text-align:right">Seed</th>
+  <th>Paper (%)</th>
+  <th>Ours (%)</th>
+  <th>Paper time</th>
+  <th>Our seconds</th>
+  <th>Status</th>
+  <th>Run key</th>
+  <th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>PAC</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>83% / 86% / 30% / 83%</td>
+  <td>not run</td>
+  <td>44 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>87% / 89% / 38% / 82%</td>
+  <td>not run</td>
+  <td>33 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>92% / 93% / 93% / 92%</td>
+  <td>not run</td>
+  <td>55 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>92% / 92% / 52% / 81%</td>
+  <td>not run</td>
+  <td>32 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>92% / 92% / 52% / 82%</td>
+  <td>not run</td>
+  <td>51 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 93% / 70%</td>
+  <td>not run</td>
+  <td>1 min 3 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>none</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 93% / 70%</td>
+  <td>not run</td>
+  <td>1 min 3 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>89% / 90% / 43% / 90%</td>
+  <td>not run</td>
+  <td>57 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>87% / 89% / 39% / 82%</td>
+  <td>not run</td>
+  <td>14 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>88% / 89% / 93% / 88%</td>
+  <td>not run</td>
+  <td>7 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>92% / 93% / 54% / 81%</td>
+  <td>not run</td>
+  <td>12 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>92% / 93% / 53% / 82%</td>
+  <td>not run</td>
+  <td>20 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 93% / 70%</td>
+  <td>not run</td>
+  <td>1 min 9 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>RFE</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 93% / 70%</td>
+  <td>not run</td>
+  <td>1 min 9 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>81% / 84% / 30% / 81%</td>
+  <td>not run</td>
+  <td>36 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>87% / 89% / 38% / 82%</td>
+  <td>not run</td>
+  <td>16 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>88% / 89% / 93% / 88%</td>
+  <td>not run</td>
+  <td>22 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>88% / 89% / 40% / 80%</td>
+  <td>88.0256% / 54.6144% / 40.2852% / 84.7647%</td>
+  <td>8 sec</td>
+  <td>19.121407493999868</td>
+  <td>ok</td>
+  <td>COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:XGBoost:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1</td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>87% / 89% / 39% / 81%</td>
+  <td>not run</td>
+  <td>14 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 96% / 68%</td>
+  <td>46.9427% / 19.5573% / 11.2252% / 75.8824%</td>
+  <td>1 min 7 sec</td>
+  <td>112.75524400300014</td>
+  <td>ok</td>
+  <td>COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1</td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>LDA</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 96% / 68%</td>
+  <td>not run</td>
+  <td>1 min 7 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>75% / 74% / 69% / 75%</td>
+  <td>not run</td>
+  <td>13 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>76% / 76% / 71% / 87%</td>
+  <td>not run</td>
+  <td>9 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>76% / 76% / 77% / 76%</td>
+  <td>not run</td>
+  <td>16 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>80% / 80% / 77% / 87%</td>
+  <td>not run</td>
+  <td>17 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>82% / 82% / 79% / 87%</td>
+  <td>not run</td>
+  <td>11 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>82% / 83% / 79% / 87%</td>
+  <td>not run</td>
+  <td>1 min 3 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>FA</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>82% / 83% / 79% / 87%</td>
+  <td>not run</td>
+  <td>1 min 3 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+</tbody>
+</table>
+<p>Historical and matched paper-protocol variants: <a href="generated/paper_table_03.md">generated Table 3</a>.</p>
+<h3>Published Table 4: current component comparison</h3>
+<p>Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averaging conventions are not fully specified. Paper times are raw printed strings; our fit timers and hardware differ.</p>
+<table>
+<thead>
+<tr>
+  <th>Model</th>
+  <th>Reducer</th>
+  <th>Variant</th>
+  <th style="text-align:right">Seed</th>
+  <th>Paper (%)</th>
+  <th>Ours (%)</th>
+  <th>Paper time</th>
+  <th>Our seconds</th>
+  <th>Status</th>
+  <th>Run key</th>
+  <th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>PAC</td>
+  <td>LDA</td>
+  <td>training_CV_selected</td>
+  <td style="text-align:right">42</td>
+  <td>91% / 90% / 91% / 90%</td>
+  <td>not run</td>
+  <td>15 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; only selected candidate is test-scored</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>LDA</td>
+  <td>training_CV_selected</td>
+  <td style="text-align:right">42</td>
+  <td>91% / 90% / 87% / 95%</td>
+  <td>not run</td>
+  <td>12 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; only selected candidate is test-scored</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>LDA</td>
+  <td>training_CV_selected</td>
+  <td style="text-align:right">42</td>
+  <td>91% / 91% / 91% / 91%</td>
+  <td>not run</td>
+  <td>10 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; only selected candidate is test-scored</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>LDA</td>
+  <td>training_CV_selected</td>
+  <td style="text-align:right">42</td>
+  <td>91% / 90% / 92% / 59%</td>
+  <td>not run</td>
+  <td>15 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; only selected candidate is test-scored</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>LDA</td>
+  <td>training_CV_selected</td>
+  <td style="text-align:right">42</td>
+  <td>91% / 91% / 90% / 92%</td>
+  <td>not run</td>
+  <td>14 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; only selected candidate is test-scored</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>LDA</td>
+  <td>training_CV_selected</td>
+  <td style="text-align:right">42</td>
+  <td>98% / 95% / 94% / 97%</td>
+  <td>not run</td>
+  <td>10 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner; only selected candidate is test-scored</td>
+</tr>
+</tbody>
+</table>
+<p>Historical and matched paper-protocol variants: <a href="generated/paper_table_04.md">generated Table 4</a>.</p>
+<h3>Published Table 5: current component comparison</h3>
+<p>Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averaging conventions are not fully specified. Paper times are raw printed strings; our fit timers and hardware differ.</p>
+<table>
+<thead>
+<tr>
+  <th>Model</th>
+  <th>Reducer</th>
+  <th>Variant</th>
+  <th style="text-align:right">Seed</th>
+  <th>Paper (%)</th>
+  <th>Ours (%)</th>
+  <th>Paper time</th>
+  <th>Our seconds</th>
+  <th>Status</th>
+  <th>Run key</th>
+  <th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>PAC</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>70% / 76% / 10% / 70%</td>
+  <td>not run</td>
+  <td>41 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>76% / 80% / 30% / 78%</td>
+  <td>not run</td>
+  <td>39 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>68% / 70% / 45% / 62%</td>
+  <td>not run</td>
+  <td>45sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>83% / 83% / 52% / 81%</td>
+  <td>not run</td>
+  <td>31 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>83% / 82% / 52% / 82%</td>
+  <td>not run</td>
+  <td>55 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 97% / 68%</td>
+  <td>not run</td>
+  <td>1 min 40 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>none</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 97% / 68%</td>
+  <td>not run</td>
+  <td>1 min 40 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>69% / 75% / 18% / 69%</td>
+  <td>not run</td>
+  <td>19 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>85% / 87% / 34% / 75%</td>
+  <td>not run</td>
+  <td>10 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>90% / 91% / 93% / 90%</td>
+  <td>not run</td>
+  <td>17sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>94% / 94% / 67% / 73%</td>
+  <td>not run</td>
+  <td>13 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>95% / 94% / 69% / 73%</td>
+  <td>not run</td>
+  <td>24 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 99% / 67%</td>
+  <td>not run</td>
+  <td>1 min 7 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>RFE</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 99% / 67%</td>
+  <td>not run</td>
+  <td>1 min 7 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>94% / 93% / 75% / 94%</td>
+  <td>not run</td>
+  <td>19 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>87% / 89% / 38% / 81%</td>
+  <td>not run</td>
+  <td>24 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>90% / 91% / 93% / 90%</td>
+  <td>not run</td>
+  <td>14sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>92% / 90% / 99% / 18%</td>
+  <td>86.6657% / 52.3154% / 37.5803% / 86.0588%</td>
+  <td>13 sec</td>
+  <td>22.411707494999973</td>
+  <td>ok</td>
+  <td>COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:XGBoost:LoRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1</td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>92% / 90% / 99% / 17%</td>
+  <td>not run</td>
+  <td>16 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 81% / 99% / 65%</td>
+  <td>74.1413% / 28.0467% / 18.3673% / 59.2941%</td>
+  <td>1 min 8 sec</td>
+  <td>118.61307877099989</td>
+  <td>ok</td>
+  <td>COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:LoRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1</td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>LDA</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 81% / 99% / 65%</td>
+  <td>not run</td>
+  <td>1 min 8 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>49% / 33% / 10% / 50%</td>
+  <td>not run</td>
+  <td>15 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>49% / 33% / 9% / 45%</td>
+  <td>not run</td>
+  <td>45 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>49% / 33% / 25% / 50%</td>
+  <td>not run</td>
+  <td>50 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 33% / 15% / 41%</td>
+  <td>not run</td>
+  <td>15 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 35% / 25% / 31%</td>
+  <td>not run</td>
+  <td>30 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 31% / 20% / 35%</td>
+  <td>not run</td>
+  <td>10 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>FA</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 31% / 20% / 35%</td>
+  <td>not run</td>
+  <td>10 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+</tbody>
+</table>
+<p>Historical and matched paper-protocol variants: <a href="generated/paper_table_05.md">generated Table 5</a>.</p>
+<h3>Published Table 6: current component comparison</h3>
+<p>Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averaging conventions are not fully specified. Paper times are raw printed strings; our fit timers and hardware differ.</p>
+<table>
+<thead>
+<tr>
+  <th>Model</th>
+  <th>Reducer</th>
+  <th>Variant</th>
+  <th style="text-align:right">Seed</th>
+  <th>Paper (%)</th>
+  <th>Ours (%)</th>
+  <th>Paper time</th>
+  <th>Our seconds</th>
+  <th>Status</th>
+  <th>Run key</th>
+  <th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>PAC</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>89% / 90% / 41% / 89%</td>
+  <td>not run</td>
+  <td>49 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>87% / 89% / 39% / 86%</td>
+  <td>not run</td>
+  <td>53 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>86% / 88% / 93% / 86%</td>
+  <td>not run</td>
+  <td>32 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>92% / 93% / 52% / 88%</td>
+  <td>not run</td>
+  <td>1 min</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>91% / 92% / 50% / 90%</td>
+  <td>not run</td>
+  <td>37 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 99% / 67%</td>
+  <td>not run</td>
+  <td>1 min 19 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>none</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 99% / 67%</td>
+  <td>not run</td>
+  <td>1 min 19 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>49% / 90% / 59% / 13%</td>
+  <td>not run</td>
+  <td>49 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>87% / 89% / 39% / 87%</td>
+  <td>not run</td>
+  <td>10 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>76% / 81% / 93% / 76%</td>
+  <td>not run</td>
+  <td>25 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>92% / 93% / 52% / 88%</td>
+  <td>not run</td>
+  <td>28 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>91% / 92% / 50% / 90%</td>
+  <td>not run</td>
+  <td>21 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 99% / 67%</td>
+  <td>not run</td>
+  <td>1 min 3 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>RFE</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 99% / 67%</td>
+  <td>not run</td>
+  <td>1 min 3 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>79% / 84% / 28% / 79%</td>
+  <td>not run</td>
+  <td>12 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>87% / 89% / 38% / 81%</td>
+  <td>not run</td>
+  <td>26 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>87% / 89% / 93% / 87%</td>
+  <td>not run</td>
+  <td>23 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>87% / 90% / 39% / 80%</td>
+  <td>not run</td>
+  <td>6 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>88% / 89% / 40% / 81%</td>
+  <td>not run</td>
+  <td>18 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 81% / 99% / 64%</td>
+  <td>not run</td>
+  <td>1 min 4 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>LDA</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 81% / 99% / 64%</td>
+  <td>not run</td>
+  <td>1 min 4 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>49% / 31% / 0% / 50%</td>
+  <td>not run</td>
+  <td>8 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>49% / 31% / 0% / 0%</td>
+  <td>not run</td>
+  <td>9 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 33% / 25% / 50%</td>
+  <td>not run</td>
+  <td>14 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>49% / 33% / 0% / 0%</td>
+  <td>not run</td>
+  <td>14 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>49% / 33% / 0% / 0%</td>
+  <td>not run</td>
+  <td>9 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 0% / 0% / 0%</td>
+  <td>not run</td>
+  <td>13 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>FA</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 0% / 0% / 0%</td>
+  <td>not run</td>
+  <td>13 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+</tbody>
+</table>
+<p>Historical and matched paper-protocol variants: <a href="generated/paper_table_06.md">generated Table 6</a>.</p>
+<h3>Published Table 7: current component comparison</h3>
+<p>Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averaging conventions are not fully specified. Paper times are raw printed strings; our fit timers and hardware differ.</p>
+<table>
+<thead>
+<tr>
+  <th>Model</th>
+  <th>Reducer</th>
+  <th>Variant</th>
+  <th style="text-align:right">Seed</th>
+  <th>Paper (%)</th>
+  <th>Ours (%)</th>
+  <th>Paper time</th>
+  <th>Our seconds</th>
+  <th>Status</th>
+  <th>Run key</th>
+  <th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>PAC</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>83% / 86% / 31% / 83%</td>
+  <td>not run</td>
+  <td>59 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>82% / 85% / 30% / 88%</td>
+  <td>not run</td>
+  <td>43 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>65% / 73% / 92% / 65%</td>
+  <td>not run</td>
+  <td>41 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>88% / 90% / 43% / 88%</td>
+  <td>not run</td>
+  <td>1 min 4 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>88% / 90% / 41% / 89%</td>
+  <td>not run</td>
+  <td>56 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 98% / 67%</td>
+  <td>not run</td>
+  <td>1 min 18 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>none</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 98% / 67%</td>
+  <td>not run</td>
+  <td>1 min 18 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>83% / 86% / 31% / 83%</td>
+  <td>not run</td>
+  <td>39 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>81% / 85% / 30% / 88%</td>
+  <td>not run</td>
+  <td>10 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>92% / 92% / 93% / 92%</td>
+  <td>not run</td>
+  <td>56 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>88% / 90% / 43% / 88%</td>
+  <td>not run</td>
+  <td>56 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>88% / 90% / 41% / 90%</td>
+  <td>not run</td>
+  <td>52 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>96% / 78% / 78% / 77%</td>
+  <td>not run</td>
+  <td>1 min 8 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>RFE</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>96% / 78% / 78% / 77%</td>
+  <td>not run</td>
+  <td>1 min 8 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>84% / 86% / 33% / 84%</td>
+  <td>not run</td>
+  <td>7 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>87% / 89% / 39% / 81%</td>
+  <td>not run</td>
+  <td>5 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>88% / 90% / 93% / 88%</td>
+  <td>not run</td>
+  <td>14 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>92% / 90% / 99% / 18%</td>
+  <td>not run</td>
+  <td>13 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>92% / 91% / 99% / 17%</td>
+  <td>not run</td>
+  <td>9 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 98% / 66%</td>
+  <td>not run</td>
+  <td>1 min 5 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>LDA</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 98% / 66%</td>
+  <td>not run</td>
+  <td>1 min 5 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 34% / 0% / 50%</td>
+  <td>not run</td>
+  <td>14 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 33% / 0% / 0%</td>
+  <td>not run</td>
+  <td>24 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 33% / 25% / 50%</td>
+  <td>not run</td>
+  <td>14 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>49% / 33% / 0% / 0%</td>
+  <td>not run</td>
+  <td>15 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>49% / 33% / 0% / 0%</td>
+  <td>not run</td>
+  <td>60 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 10% / 0% / 0%</td>
+  <td>not run</td>
+  <td>19 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>FA</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 10% / 0% / 0%</td>
+  <td>not run</td>
+  <td>19 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+</tbody>
+</table>
+<p>Historical and matched paper-protocol variants: <a href="generated/paper_table_07.md">generated Table 7</a>.</p>
+<h3>Published Table 8: current component comparison</h3>
+<p>Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averaging conventions are not fully specified. Paper times are raw printed strings; our fit timers and hardware differ.</p>
+<table>
+<thead>
+<tr>
+  <th>Model</th>
+  <th>Reducer</th>
+  <th>Variant</th>
+  <th style="text-align:right">Seed</th>
+  <th>Paper (%)</th>
+  <th>Ours (%)</th>
+  <th>Paper time</th>
+  <th>Our seconds</th>
+  <th>Status</th>
+  <th>Run key</th>
+  <th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>PAC</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>69% / 76% / 20% / 69%</td>
+  <td>not run</td>
+  <td>39 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>85% / 87% / 35% / 85%</td>
+  <td>not run</td>
+  <td>41 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>65% / 73% / 92% / 65%</td>
+  <td>not run</td>
+  <td>1 min</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>91% / 92% / 49% / 84%</td>
+  <td>not run</td>
+  <td>55 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>90% / 91% / 47% / 86%</td>
+  <td>not run</td>
+  <td>34 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 99% / 67%</td>
+  <td>not run</td>
+  <td>2 min 12 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>none</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 99% / 67%</td>
+  <td>not run</td>
+  <td>2 min 12 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>81% / 85% / 30% / 81%</td>
+  <td>not run</td>
+  <td>41 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>85% / 87% / 35% / 85%</td>
+  <td>not run</td>
+  <td>15 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>91% / 92% / 93% / 91%</td>
+  <td>not run</td>
+  <td>7 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>91% / 92% / 50% / 85%</td>
+  <td>not run</td>
+  <td>12 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>90% / 91% / 47% / 86%</td>
+  <td>not run</td>
+  <td>21 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 81% / 99% / 64%</td>
+  <td>not run</td>
+  <td>1 min 2 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>RFE</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 81% / 99% / 64%</td>
+  <td>not run</td>
+  <td>1 min 2 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>94% / 93% / 79% / 94%</td>
+  <td>not run</td>
+  <td>14 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>94% / 92% / 78% / 49%</td>
+  <td>not run</td>
+  <td>29 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>94% / 94% / 94% / 95%</td>
+  <td>not run</td>
+  <td>18 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>94% / 93% / 75% / 47%</td>
+  <td>not run</td>
+  <td>6 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>94% / 93% / 75% / 51%</td>
+  <td>not run</td>
+  <td>21 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 81% / 99% / 65%</td>
+  <td>not run</td>
+  <td>1 min 5 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>LDA</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 81% / 99% / 65%</td>
+  <td>not run</td>
+  <td>1 min 5 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>48% / 32% / 0% / 50%</td>
+  <td>not run</td>
+  <td>6 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>49% / 33% / 0% / 0%</td>
+  <td>not run</td>
+  <td>14 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 33% / 25% / 50%</td>
+  <td>not run</td>
+  <td>17 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>48% / 31% / 0% / 0%</td>
+  <td>not run</td>
+  <td>43 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>49% / 33% / 0% / 0%</td>
+  <td>not run</td>
+  <td>6 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 0% / 0% / 0%</td>
+  <td>not run</td>
+  <td>12 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>FA</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 0% / 0% / 0%</td>
+  <td>not run</td>
+  <td>12 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+</tbody>
+</table>
+<p>Historical and matched paper-protocol variants: <a href="generated/paper_table_08.md">generated Table 8</a>.</p>
+<h3>Published Table 9: current component comparison</h3>
+<p>Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averaging conventions are not fully specified. Paper times are raw printed strings; our fit timers and hardware differ.</p>
+<table>
+<thead>
+<tr>
+  <th>Model</th>
+  <th>Reducer</th>
+  <th>Variant</th>
+  <th style="text-align:right">Seed</th>
+  <th>Paper (%)</th>
+  <th>Ours (%)</th>
+  <th>Paper time</th>
+  <th>Our seconds</th>
+  <th>Status</th>
+  <th>Run key</th>
+  <th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>PAC</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>87% / 89% / 37% / 87%</td>
+  <td>not run</td>
+  <td>1 min</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>83% / 86% / 33% / 87%</td>
+  <td>not run</td>
+  <td>56 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>74% / 80% / 92% / 74%</td>
+  <td>not run</td>
+  <td>49 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>91% / 92% / 50% / 85%</td>
+  <td>not run</td>
+  <td>1 min 5 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>90% / 91% / 47% / 83%</td>
+  <td>not run</td>
+  <td>1 min</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 99% / 68%</td>
+  <td>not run</td>
+  <td>1 min 45 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>none</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 99% / 68%</td>
+  <td>not run</td>
+  <td>1 min 45 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>87% / 88% / 38% / 87%</td>
+  <td>not run</td>
+  <td>27 min</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>83% / 86% / 33% / 87%</td>
+  <td>not run</td>
+  <td>5 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>81% / 85% / 93% / 81%</td>
+  <td>not run</td>
+  <td>17 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>91% / 92% / 49% / 85%</td>
+  <td>not run</td>
+  <td>12 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>90% / 91% / 47% / 87%</td>
+  <td>not run</td>
+  <td>22 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 98% / 67%</td>
+  <td>not run</td>
+  <td>1 min 15 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>RFE</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 98% / 67%</td>
+  <td>not run</td>
+  <td>1 min 15 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>94% / 94% / 72% / 94%</td>
+  <td>not run</td>
+  <td>22 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>94% / 93% / 78% / 49%</td>
+  <td>not run</td>
+  <td>30 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>93% / 94% / 93% / 94%</td>
+  <td>not run</td>
+  <td>15sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>91% / 87% / 94% / 40%</td>
+  <td>not run</td>
+  <td>6 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>94% / 93% / 80% / 46%</td>
+  <td>not run</td>
+  <td>15 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 98% / 65%</td>
+  <td>not run</td>
+  <td>1 min 7 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>LDA</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 98% / 65%</td>
+  <td>not run</td>
+  <td>1 min 7 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>47% / 31% / 0% / 50%</td>
+  <td>not run</td>
+  <td>5 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>48% / 33% / 0% / 0%</td>
+  <td>not run</td>
+  <td>6 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>49% / 33% / 25% / 50%</td>
+  <td>not run</td>
+  <td>14 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>49% / 33% / 0% / 0%</td>
+  <td>not run</td>
+  <td>15 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 34% / 0% / 0%</td>
+  <td>not run</td>
+  <td>3 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 0% / 0% / 0%</td>
+  <td>not run</td>
+  <td>13 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>FA</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 0% / 0% / 0%</td>
+  <td>not run</td>
+  <td>13 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+</tbody>
+</table>
+<p>Historical and matched paper-protocol variants: <a href="generated/paper_table_09.md">generated Table 9</a>.</p>
+<h3>Published Table 10: current component comparison</h3>
+<p>Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averaging conventions are not fully specified. Paper times are raw printed strings; our fit timers and hardware differ.</p>
+<table>
+<thead>
+<tr>
+  <th>Model</th>
+  <th>Reducer</th>
+  <th>Variant</th>
+  <th style="text-align:right">Seed</th>
+  <th>Paper (%)</th>
+  <th>Ours (%)</th>
+  <th>Paper time</th>
+  <th>Our seconds</th>
+  <th>Status</th>
+  <th>Run key</th>
+  <th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>PAC</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>90% / 91% / 45% / 90%</td>
+  <td>not run</td>
+  <td>53 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>87% / 89% / 39% / 86%</td>
+  <td>not run</td>
+  <td>39 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>82% / 85% / 93% / 82%</td>
+  <td>not run</td>
+  <td>59 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 96% / 96% / 69%</td>
+  <td>not run</td>
+  <td>1 min 2 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 97% / 97% / 69%</td>
+  <td>not run</td>
+  <td>49 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 95% / 65%</td>
+  <td>not run</td>
+  <td>1 min 43 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>none</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 95% / 65%</td>
+  <td>not run</td>
+  <td>1 min 43 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>85% / 87% / 35% / 85%</td>
+  <td>not run</td>
+  <td>20 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>87% / 89% / 39% / 86%</td>
+  <td>not run</td>
+  <td>6 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>94% / 93% / 93% / 94%</td>
+  <td>not run</td>
+  <td>7 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 96% / 95% / 69%</td>
+  <td>not run</td>
+  <td>17 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 97% / 97% / 70%</td>
+  <td>not run</td>
+  <td>8 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 81% / 98% / 64%</td>
+  <td>not run</td>
+  <td>1 min 18 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>RFE</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 81% / 98% / 64%</td>
+  <td>not run</td>
+  <td>1 min 18 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>93% / 92% / 95% / 93%</td>
+  <td>not run</td>
+  <td>9 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>92% / 91% / 99% / 18%</td>
+  <td>not run</td>
+  <td>18 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>92% / 90% / 93% / 92%</td>
+  <td>not run</td>
+  <td>13 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>92% / 91% / 99% / 18%</td>
+  <td>not run</td>
+  <td>8 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>93% / 90% / 99% / 18%</td>
+  <td>not run</td>
+  <td>4 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 93% / 67%</td>
+  <td>not run</td>
+  <td>1 min 6 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>LDA</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 93% / 67%</td>
+  <td>not run</td>
+  <td>1 min 6 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>48% / 33% / 0% / 50%</td>
+  <td>not run</td>
+  <td>12 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>45% / 31% / 0% / 0%</td>
+  <td>not run</td>
+  <td>5 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 35% / 25% / 50%</td>
+  <td>not run</td>
+  <td>24 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 34% / 0% / 0%</td>
+  <td>not run</td>
+  <td>15 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>49% / 33% / 0% / 0%</td>
+  <td>not run</td>
+  <td>35 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 0% / 0% / 0%</td>
+  <td>not run</td>
+  <td>10 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>FA</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 0% / 0% / 0%</td>
+  <td>not run</td>
+  <td>10 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+</tbody>
+</table>
+<p>Historical and matched paper-protocol variants: <a href="generated/paper_table_10.md">generated Table 10</a>.</p>
+<h3>Published Table 11: current component comparison</h3>
+<p>Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averaging conventions are not fully specified. Paper times are raw printed strings; our fit timers and hardware differ.</p>
+<table>
+<thead>
+<tr>
+  <th>Model</th>
+  <th>Reducer</th>
+  <th>Variant</th>
+  <th style="text-align:right">Seed</th>
+  <th>Paper (%)</th>
+  <th>Ours (%)</th>
+  <th>Paper time</th>
+  <th>Our seconds</th>
+  <th>Status</th>
+  <th>Run key</th>
+  <th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>PAC</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>82% / 86% / 31% / 82%</td>
+  <td>not run</td>
+  <td>43 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>87% / 89% / 39% / 86%</td>
+  <td>not run</td>
+  <td>54 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>78% / 83% / 93% / 78%</td>
+  <td>not run</td>
+  <td>1 min 2 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>92% / 93% / 52% / 88%</td>
+  <td>not run</td>
+  <td>55 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>91% / 92% / 50% / 90%</td>
+  <td>not run</td>
+  <td>49 se3c</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>none</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 98% / 67%</td>
+  <td>not run</td>
+  <td>1 min 19 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>none</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 80% / 98% / 67%</td>
+  <td>not run</td>
+  <td>1 min 19 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>85% / 87% / 35% / 85%</td>
+  <td>not run</td>
+  <td>20 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>87% / 89% / 39% / 86%</td>
+  <td>not run</td>
+  <td>6 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>94% / 93% / 93% / 94%</td>
+  <td>not run</td>
+  <td>7 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 96% / 95% / 69%</td>
+  <td>not run</td>
+  <td>17 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 97% / 97% / 70%</td>
+  <td>not run</td>
+  <td>8 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>RFE</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 81% / 98% / 64%</td>
+  <td>not run</td>
+  <td>1 min 18 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>RFE</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 81% / 98% / 64%</td>
+  <td>not run</td>
+  <td>1 min 18 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>93% / 91% / 97% / 93%</td>
+  <td>not run</td>
+  <td>9 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>92% / 91% / 99% / 18%</td>
+  <td>not run</td>
+  <td>37 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>92% / 90% / 97% / 92%</td>
+  <td>not run</td>
+  <td>23 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>92% / 90% / 99% / 18%</td>
+  <td>not run</td>
+  <td>5 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>92% / 90% / 99% / 17%</td>
+  <td>not run</td>
+  <td>18 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 81% / 99% / 67%</td>
+  <td>not run</td>
+  <td>1 min 7 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>LDA</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>97% / 81% / 99% / 67%</td>
+  <td>not run</td>
+  <td>1 min 7 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+<tr>
+  <td>PAC</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>48% / 33% / 0% / 50%</td>
+  <td>not run</td>
+  <td>12 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>45% / 31% / 0% / 0%</td>
+  <td>not run</td>
+  <td>5 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 35% / 25% / 50%</td>
+  <td>not run</td>
+  <td>24 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 34% / 0% / 0%</td>
+  <td>not run</td>
+  <td>15 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>49% / 33% / 0% / 0%</td>
+  <td>not run</td>
+  <td>35 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>FA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 0% / 0% / 0%</td>
+  <td>not run</td>
+  <td>10 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses labelled surrogate meta-learner</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>FA</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>50% / 0% / 0% / 0%</td>
+  <td>not run</td>
+  <td>10 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; our primary comparison uses true LogitBoost meta-learner</td>
+</tr>
+</tbody>
+</table>
+<p>Historical and matched paper-protocol variants: <a href="generated/paper_table_11.md">generated Table 11</a>.</p>
+<h3>Published Table 12: current component comparison</h3>
+<p>Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averaging conventions are not fully specified. Paper times are raw printed strings; our fit timers and hardware differ.</p>
+<table>
+<thead>
+<tr>
+  <th>Model</th>
+  <th>Reducer</th>
+  <th>Variant</th>
+  <th style="text-align:right">Seed</th>
+  <th>Paper (%)</th>
+  <th>Ours (%)</th>
+  <th>Paper time</th>
+  <th>Our seconds</th>
+  <th>Status</th>
+  <th>Run key</th>
+  <th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>PAC</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>92% / 94% / 92% / 94%</td>
+  <td>not run</td>
+  <td>15 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; near-balanced sampling may be a no-op</td>
+</tr>
+<tr>
+  <td>Ridge</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>79% / 86% / 53% / 60%</td>
+  <td>not run</td>
+  <td>12 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; near-balanced sampling may be a no-op</td>
+</tr>
+<tr>
+  <td>SGD</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>81% / 88% / 97% / 81%</td>
+  <td>not run</td>
+  <td>10 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; near-balanced sampling may be a no-op</td>
+</tr>
+<tr>
+  <td>XGBoost</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>79% / 86% / 52% / 59%</td>
+  <td>72.9234% / 72.2900% / 73.9716% / 70.6832%</td>
+  <td>15 sec</td>
+  <td>17.86110451600007</td>
+  <td>ok</td>
+  <td>COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:XGBoost:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1</td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; near-balanced sampling may be a no-op</td>
+</tr>
+<tr>
+  <td>LogitBoost</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>79% / 86% / 54% / 60%</td>
+  <td>not run</td>
+  <td>14 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; near-balanced sampling may be a no-op</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>LDA</td>
+  <td>grouped_components</td>
+  <td style="text-align:right">42</td>
+  <td>98% / 95% / 94% / 97%</td>
+  <td>72.6448% / 71.7635% / 74.1017% / 69.5683%</td>
+  <td>10 sec</td>
+  <td>79.24612517600008</td>
+  <td>ok</td>
+  <td>COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1</td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner; source size differs; near-balanced sampling may be a no-op</td>
+</tr>
+<tr>
+  <td>PaRSEL</td>
+  <td>LDA</td>
+  <td>grouped_true_meta</td>
+  <td style="text-align:right">42</td>
+  <td>98% / 95% / 94% / 97%</td>
+  <td>not run</td>
+  <td>10 sec</td>
+  <td>not run</td>
+  <td>missing</td>
+  <td></td>
+  <td>similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner; source size differs; near-balanced sampling may be a no-op</td>
+</tr>
+</tbody>
+</table>
+<p>Historical and matched paper-protocol variants: <a href="generated/paper_table_12.md">generated Table 12</a>.</p>
+<p>&lt;!-- GENERATED-PAPER-COMPARISON:END --&gt;</p>
+</body></html>

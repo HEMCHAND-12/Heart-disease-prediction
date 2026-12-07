@@ -1,4 +1,47 @@
-# Ordered terminal queue — 2026-12-05
+# Ordered terminal queue — execution update 2026-12-07
+
+## Authorised master execution
+
+Production execution began on 2026-12-07 using the explicitly authorised `setsid`/`nohup` fallback because tmux is unavailable. See `logs/queue_run.log`, `logs/master_run.log`, `logs/master_state.json`, and generated [FINAL_STATUS.md](FINAL_STATUS.md). Only start the commands below when `make queue-status` and the master PID/lock show no live runner. No command pushes.
+
+The master runner executes **J2, J3, J4, J5, J6, J8, J7, J9**. Each job uses the same queue lock, markers and native ledgers. A failed cell ends that job; the master records and audits it, commits locally, then moves to the next job without retrying. Three consecutive unsuccessful jobs stop launching. J9 is skipped as blocked without native Pima/provenance. J7 enumerates diabetes before heart and stops before claiming a cell if the cell's full hard cap would exceed its 86,400-second wall budget. Remaining cells are not run, not failed or invented results.
+
+```bash
+cd ~/"Major project" && source .venv/bin/activate
+PYTHONPATH=. python -m scripts.run_queue --list
+make queue-status
+# tmux, if installed:
+tmux new -s run
+PYTHONPATH=. python -m scripts.execute_master
+# detach: Ctrl+B then D; reattach: tmux attach -t run
+
+# Fallback when tmux is unavailable (one master only):
+mkdir -p logs
+setsid nohup .venv/bin/python -u -m scripts.execute_master >> logs/master_run.log 2>&1 < /dev/null &
+# inspect without launching another process:
+cat logs/master_state.json
+tail -n 20 logs/master_run.log
+make queue-status
+
+# Resume at the first incomplete job; terminal and blocking evidence are reused:
+PYTHONPATH=. python -m scripts.execute_master --from-job J3
+# Independent bounded grid command, only if no master/queue is running:
+PYTHONPATH=. python -m scripts.run_queue --run --only J7 --track diabetes --max-wall-seconds 86400 --stop-on-error
+```
+
+`--until-job J6` limits the master to the first five jobs. Do not use the queue's numeric `--until J8` to implement this order because it places J7 before J8. Never erase markers. A prior marker without a terminal row requires review and an explicit new recovery version; the master never invents one.
+
+At each job boundary the master regenerates comparisons/reports, runs pytest, ruff, the append-only/duplicate audit and the report verifier, exports Word/PDF and all slides, prints modified/staged files, and commits locally. The only accepted verifier flags are the recorded 68 clean_v1 duplicate rows and the incomplete 59/1,152 legacy protocol grid. Any new verifier failure stops execution.
+
+```bash
+python -m pip install -r requirements-export.txt
+PYTHONPATH=. python -m scripts.paper_comparison --refresh
+PYTHONPATH=. python -m scripts.final_status
+PYTHONPATH=. python -m scripts.final_status --check
+PYTHONPATH=. python -m scripts.export_deliverables
+```
+
+Exports: `docs/export/final_report.docx`, `docs/export/final_report.pdf`, `presentation_pack/slides/presentation.pdf`, and report copies under `presentation_pack/report/`. `docs/export/manifest.json` hashes the exported sources/artifacts. Chrome/Chromium must be installed locally for PDF export. Word uses python-docx; Markdown-to-HTML uses mistune. These are optional export dependencies pinned separately from the experiment environment. The slide PDF prints all sections, not only the currently active HTML slide.
 
 Use this queue instead of launching the old whole-grid commands. **No production queue run or calibration was launched while implementing it.** The only fitted smoke uses a tiny synthetic dataset and a scratch ledger outside the project. Current ordered status is saved in [queue_plan.txt](queue_plan.txt); regenerate it with `--list` because it is a snapshot.
 

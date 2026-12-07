@@ -39,9 +39,11 @@ def primary(summary, table):
 
 
 def heart_review(root, summary):
+    from scripts.final_status import maximum, metric_inventory, metric_lines
     lines = ["# Heart target review — generated from ledgers", "",
              ("Regenerate with `python -m scripts.paper_comparison --refresh`. No test score is used to choose a model. "
              "Table 12's published values are claims, not optimisation targets. The source sizes, averaging conventions and implementations differ."), "",
+             "## Observed honest results", "", *metric_lines(root), "",
              "## Current Table 12 comparisons", "", markdown(primary(summary, 12)), "",
              "## Historical heart rows (not newly certified)", "",
              "| Run key | Accuracy | ROC-AUC | Scope |", "|---|---:|---:|---|"]
@@ -62,6 +64,34 @@ def heart_review(root, summary):
         measured = row.get("status") == "ok"
         lines.append(f"| `{row['run_key']}` | {row.get('status', 'missing')} | {row.get('model')}/{row.get('sampler')}/{row.get('reducer')} | "
                      f"{row.get('accuracy', 'not run') if measured else 'not run'} | {row.get('roc_auc', 'not run') if measured else 'not run'} |")
+    baseline = next((r for r in rows if r.get("run_key") == "HEART:CLEAN:clean_clean:XGBoost:none:max_f1:clean_v2"), None)
+    lines += ["", "## Change from the earlier heart observation", "",
+              "The earlier rounded 71.63% refers to the following exact ledger row. Percentage-point differences below are descriptive across the stated populations; they do not isolate a sampler's causal effect or select the next model.", ""]
+    if baseline:
+        lines.append(f"Baseline `{baseline['run_key']}`: accuracy {baseline['accuracy']}; AUC {baseline['roc_auc']}.")
+        lines += ["", "| Configuration / meta / population | Run key | Accuracy | AUC | Accuracy difference from baseline (percentage points) |", "|---|---|---:|---:|---:|"]
+        for row in new_rows:
+            if row.get("status") == "ok":
+                delta = 100 * (float(row["accuracy"]) - float(baseline["accuracy"]))
+                lines.append(f"| {row.get('model')}/{row.get('sampler')}/{row.get('reducer')}/{row.get('meta', 'training-CV-selected')}; raw heart | `{row['run_key']}` | {row['accuracy']} | {row['roc_auc']} | {delta:+.6f} |")
+    else:
+        lines.append("The historical baseline row is absent; no numeric baseline gap can be verified.")
+    for label, predicate in (("ProWRAS", lambda r: r.get("sampler") == "ProWRAS_reimplementation"),
+                             ("LoRAS", lambda r: r.get("sampler") == "LoRAS_reimplementation"),
+                             ("True LogitBoost", lambda r: r.get("meta") == "LogitBoost_true"),
+                             ("Training CV tuning", lambda r: "selected_candidate" in r)):
+        records = [r for r in new_rows if predicate(r)]
+        lines.append(f"- {label}: {status_text(records)}. See exact configuration rows above; failed/missing rows establish no improvement.")
+    honest = [r for name, records in metric_inventory(root).items() if name.startswith("heart:") for r in records]
+    top = maximum(honest, "accuracy")
+    if top:
+        lines.append(f"\nAcross these eligible saved rows, >95% accuracy reached: **{'yes' if float(top['accuracy']) > .95 else 'no'}**; at least the paper's 98% reached: **{'yes' if float(top['accuracy']) >= .98 else 'no'}**. Observed maximum: {top['accuracy']} (`{top['run_key']}`). Historical stack OOF limitations are excluded from this verdict.")
+    else:
+        lines.append("\nNo eligible heart row exists; the target verdict is unverified.")
+    lines += ["", "## Matched protocol gap", "", "A: **paper protocol - not a valid generalisation estimate**. These are fixed PaRSEL + ROS + LDA pairs.", ""]
+    for pair in summary["protocol_comparisons"]:
+        if pair["track"] == "heart":
+            lines.append(str(pair))
     lines += ["", ("No theoretical performance ceiling is inferred from these rows. No >95% or paper-target claim is made for missing cells. "
               "Filtered and raw populations must not be compared as if training alone caused their score difference. "
               "See generated comparison files for matched A/C diagnostics; missing pairs remain pending.")]
@@ -102,7 +132,7 @@ def slides(root, summary, statuses):
     sections.append("<h2>External validation limits</h2><p>diabetes_shared_features_v1 uses only age, BMI and glucose. "
                     "It is not the final eight-feature model. Pima glucose is a different measurement; population and diagnosis differences remain. "
                     "No missing predictors are manufactured. Word export requires optional python-docx; see the runbook.</p>")
-    style = "body{margin:0;background:#142330;color:#eef5fa;font:18px Arial}section{display:none;padding:28px;box-sizing:border-box;min-height:100vh}section.active{display:block}table{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}td,th{padding:6px;border:1px solid #607585;overflow-wrap:anywhere;text-align:left}th{background:#25495d}h2{margin-top:0}p{line-height:1.4}footer{margin-top:15px;font-size:14px}"
+    style = "body{margin:0;background:#142330;color:#eef5fa;font:18px Arial}section{display:none;padding:28px;box-sizing:border-box;min-height:100vh}section.active{display:block}table{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}td,th{padding:6px;border:1px solid #607585;overflow-wrap:anywhere;text-align:left}th{background:#25495d}h2{margin-top:0}p{line-height:1.4}footer{margin-top:15px;font-size:14px}@media print{@page{size:A3 landscape;margin:10mm}body{background:white;color:#142330}section,section.active{display:block;min-height:0;break-after:page;padding:0}section:last-of-type{break-after:auto}th{background:#e3edf2}table{font-size:11px}td,th{padding:4px}}"
     count = len(sections)
     body = "".join(f'<section class="slide {"active" if i==0 else ""}">{content}<footer>{i+1}/{count} · Source: docs/generated/paper_comparison.json</footer></section>' for i, content in enumerate(sections))
     script = "const s=[...document.querySelectorAll('section')];let i=0;function go(n){i=Math.max(0,Math.min(s.length-1,n));s.forEach((e,j)=>e.classList.toggle('active',j===i))}document.addEventListener('keydown',e=>{if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();go(i+1)}if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();go(i-1)}});"
@@ -110,6 +140,7 @@ def slides(root, summary, statuses):
 
 
 def refresh(root, summary=None):
+    from scripts.final_status import metric_lines
     summary = summary or write_outputs(root)
     statuses = current_status(root, summary)
     block = ["## Generated paper Tables 3–12 and current evaluation status", "",
@@ -132,6 +163,15 @@ def refresh(root, summary=None):
                       "Current evaluation status is generated below from ledger rows. E8 is a separate shared-feature model, not validation of the saved final diabetes model. No new evaluation is claimed without a row.", original)
     report.write_text(replace_block(original, "\n".join(block)))
     (root / "docs" / "heart_target_review.md").write_text(heart_review(root, summary))
+    viva = root / "docs" / "viva_prep.md"
+    if viva.exists():
+        viva_text = viva.read_text().replace("The optional Word renderer also needs python-docx in the current environment.",
+                                            "Word export availability is checked by the export command; installation alone is not an exported artifact.")
+        details = ["## Current ledger-bound viva answers", "", *metric_lines(root), ""]
+        details += [f"- {name}: {value}." for name, value in statuses.items()]
+        details += ["", "For each protocol claim use these fixed pairs; A is paper protocol - not a valid generalisation estimate:", ""]
+        details += [f"- {row}" for row in summary["protocol_comparisons"]]
+        viva.write_text(replace_block(viva_text, "\n".join(details)))
     destination = root / "presentation_pack" / "slides"
     destination.mkdir(parents=True, exist_ok=True)
     (destination / "presentation.html").write_text(slides(root, summary, statuses))

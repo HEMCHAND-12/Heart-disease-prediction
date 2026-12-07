@@ -1,0 +1,10 @@
+{
+  "job": "J2",
+  "checked": "2026-12-07T09:54:43+05:30",
+  "verifier_exit": 1,
+  "known_flags": [
+    "clean_v1 ledger has 68 duplicate run-key rows",
+    "Paper-protocol report verification could not complete: Paper-protocol grid is incomplete: 59 of 1152 rows"
+  ],
+  "new_flags": []
+}

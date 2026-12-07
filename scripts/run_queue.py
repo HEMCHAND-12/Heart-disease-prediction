@@ -1,7 +1,7 @@
 """Ordered, resumable experiment queue. Listing/dry-run never fit or write data.
 
-Run only from a persistent user terminal. Native backend markers and ledgers are
-shared with the existing single-run commands. J8/J9 remain explicitly blocked.
+Native backend markers and ledgers are shared with the existing single-run
+commands. J8 is runnable; J9 requires native Pima data and provenance.
 """
 from __future__ import annotations
 
@@ -428,8 +428,9 @@ def persist(cell, row):
     append_csv(ledger_path(cell), fields, row)
 
 
-def selected(cells, only=None, until=None):
-    return [c for c in cells if (not only or c.job == only) and (not until or int(c.job[1:]) <= int(until[1:]))]
+def selected(cells, only=None, until=None, track=None):
+    return [c for c in cells if (not only or c.job == only) and (not until or int(c.job[1:]) <= int(until[1:]))
+            and (not track or c.track == track)]
 
 
 def display(cells, retry=None, dry=False):
@@ -475,7 +476,7 @@ def display(cells, retry=None, dry=False):
     print(f"Total remaining ETA: {'unknown' if unknown else f'{total:.3f}s'}; known subtotal={total:.3f}s; untimed unique cells={unknown}. Blocked jobs are excluded, not complete.")
 
 
-def run(cells, retry=None, stop_on_error=False):
+def run(cells, retry=None, stop_on_error=False, max_wall_seconds=None):
     from scripts.hard_timeout import failure_reason, run_with_hard_timeout
     log_path = ROOT / "logs" / f"queue_{now()[:10]}.log"
     log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -487,6 +488,7 @@ def run(cells, retry=None, stop_on_error=False):
             stream.write(line + "\n")
 
     incomplete = False
+    deadline = time.monotonic() + max_wall_seconds if max_wall_seconds is not None else None
     with QueueLock(ROOT / "logs" / "queue.lock"):
         previous = signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
         try:
@@ -496,6 +498,9 @@ def run(cells, retry=None, stop_on_error=False):
                     log(f"{cell.job} {state.upper()} {cell.describe()} | {reason}")
                     incomplete |= state == "blocked"
                     continue
+                if deadline is not None and deadline - time.monotonic() < cell.timeout:
+                    log(f"WALL BUDGET STOP before {cell.job} {cell.key(retry)}; insufficient time for its full cap; remaining cells NOT RUN; no new markers")
+                    return 2
                 if cell.backend == "tuning":
                     from scripts.training_search import run as run_search
                     log(f"START {cell.job} {cell.key(retry)} frozen training-CV workflow")
@@ -614,9 +619,13 @@ def main(argv=None):
     parser.add_argument("--only", type=lambda x: x.upper() if x.upper().startswith("J") else "J" + x, choices=JOBS)
     parser.add_argument("--until", type=lambda x: x.upper() if x.upper().startswith("J") else "J" + x, choices=JOBS)
     parser.add_argument("--stop-on-error", action="store_true")
+    parser.add_argument("--track", choices=("diabetes", "heart"))
+    parser.add_argument("--max-wall-seconds", type=float, help="Stop before a cell if its full hard cap would exceed this wall budget (J7 only)")
     parser.add_argument("--retry-version")
     parser.add_argument("--scratch-dir", type=Path)
     args = parser.parse_args(argv)
+    if args.max_wall_seconds is not None and (args.only != "J7" or args.max_wall_seconds <= 0):
+        parser.error("--max-wall-seconds requires --only J7 and a positive budget")
     if args.scratch_dir and not args.smoke:
         parser.error("--scratch-dir is accepted only with --smoke")
     if args.only and args.until and int(args.only[1:]) > int(args.until[1:]):
@@ -628,11 +637,13 @@ def main(argv=None):
     if args.smoke:
         smoke(args.scratch_dir or Path(tempfile.mkdtemp(prefix="parsel-queue-smoke-")))
         return 0
-    cells = selected(plan(), args.only, args.until)
+    cells = selected(plan(), args.only, args.until, args.track)
     if args.calibrate:
         calibrate(next(c for c in plan() if c.job == args.calibrate))
         return 0
     if args.run:
+        if args.max_wall_seconds is not None:
+            return run(cells, args.retry_version, args.stop_on_error, args.max_wall_seconds)
         return run(cells, args.retry_version, args.stop_on_error)
     if args.status:
         lock = ROOT / "logs" / "queue.lock"

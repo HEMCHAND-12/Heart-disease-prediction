@@ -23,8 +23,6 @@ from sklearn.model_selection import StratifiedGroupKFold
 from scripts.hard_timeout import failure_reason, run_with_hard_timeout
 from scripts.heart_track import (
     FEATURES,
-    MAX_F1,
-    SCREEN,
     TARGET,
     THRESHOLDS,
     _fit_final,
@@ -112,7 +110,7 @@ def _fold_indices(frame: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
 
 def make_group_split(raw: pd.DataFrame) -> pd.DataFrame:
     """Assign every raw source row once, then reuse that group partition for A/B/C."""
-    train_idx, test_idx = _fold_indices(raw)
+    _train_idx, test_idx = _fold_indices(raw)
     partition = np.full(len(raw), "train", dtype=object)
     partition[test_idx] = "test"
     cleaned, _ = clean_with_waterfall(raw)
@@ -128,7 +126,6 @@ def make_group_split(raw: pd.DataFrame) -> pd.DataFrame:
 
 
 def assert_group_safe(train: pd.DataFrame, test: pd.DataFrame) -> None:
-    overlap = set(group_codes(train)).intersection(set(group_codes(test)))
     # Codes are local to a frame, so compare actual predictor tuples instead.
     train_keys = set(map(tuple, train.loc[:, FEATURES].itertuples(index=False, name=None)))
     test_keys = set(map(tuple, test.loc[:, FEATURES].itertuples(index=False, name=None)))

@@ -21,4 +21,5 @@ Coverage counts logical configurations, not raw rows or operating thresholds. Th
 
 ### Component evaluation ledger
 
-No component evaluation rows are recorded. Synthetic unit tests are not project performance results.
+Recorded rows: 8. Status counts: {'ok': 8}.
+Duplicate component run keys: 0. No component is selected by test performance.
