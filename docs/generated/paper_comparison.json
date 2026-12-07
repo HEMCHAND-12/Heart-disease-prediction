@@ -565,10 +565,10 @@
       "seed": 42,
       "paper_values": "97% / 80% / 96% / 68%",
       "paper_time": "1 min 7 sec",
-      "our_values": "not run",
-      "our_time": "not run",
-      "run_key": "",
-      "status": "missing",
+      "our_values": "95.2852% / 67.9361% / 80.4996% / 58.7647%",
+      "our_time": "58.736795855999844",
+      "run_key": "COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1",
+      "status": "ok",
       "note": "similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner"
     },
     {
@@ -15145,10 +15145,10 @@
       "seed": 42,
       "paper_values": "98% / 95% / 94% / 97%",
       "paper_time": "10 sec",
-      "our_values": "not run",
-      "our_time": "not run",
-      "run_key": "",
-      "status": "missing",
+      "our_values": "72.9805% / 71.7581% / 75.1055% / 68.6964%",
+      "our_time": "32.596472076000055",
+      "run_key": "COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1",
+      "status": "ok",
       "note": "similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner; source size differs; near-balanced sampling may be a no-op"
     },
     {
@@ -15274,7 +15274,7 @@
     }
   ],
   "source_hashes": {
-    "component_experiments.csv": "3e3733af7891f2606c4ee3cf31d9a0d70f07c94e8b03a705d5935d60164b253b",
+    "component_experiments.csv": "d8f14182eccc5f8d00650342f9c1545e2b7475dd66da2cd38243def5d891f646",
     "all_runs.csv": "9e20bec9334f1d01e87440f89197cf381e8b2eea15e136b4bdcec24a5b036b0f",
     "paper_protocol_replication.csv": "e8ddc0d9e970ef7288c26be2dd1c0aad8ca4245ccef9d7779bd5bfe3be33ce78",
     "extension_results.csv": "b64c98881c106254fe4389a54abee52ec369a8fde9142d8dc023d8fbacb491ea",

@@ -21,5 +21,5 @@ Coverage counts logical configurations, not raw rows or operating thresholds. Th
 
 ### Component evaluation ledger
 
-Recorded rows: 8. Status counts: {'ok': 8}.
+Recorded rows: 10. Status counts: {'ok': 10}.
 Duplicate component run keys: 0. No component is selected by test performance.

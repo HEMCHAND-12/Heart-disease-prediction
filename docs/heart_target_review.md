@@ -8,10 +8,10 @@ Retrospective maxima are descriptive, not model selection; no deployment or furt
 
 | Evaluation population | Metric | Observed maximum | Run key | Accuracy / AUC for that row |
 |---|---|---:|---|---|
-| diabetes:new grouped raw population | accuracy | 0.88025598720064 | `COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:XGBoost:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | 0.88025598720064/0.9492647460601639 |
+| diabetes:new grouped raw population | accuracy | 0.9528523573821309 | `COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | 0.9528523573821309/0.8511017077176755 |
 | diabetes:new grouped raw population | roc_auc | 0.9494913810560015 | `COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:XGBoost:LoRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | 0.8666566671666417/0.9494913810560015 |
-| heart:new grouped raw population | accuracy | 0.7292336261695593 | `COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:XGBoost:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | 0.7292336261695593/0.788108683701791 |
-| heart:new grouped raw population | roc_auc | 0.788108683701791 | `COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:XGBoost:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | 0.7292336261695593/0.788108683701791 |
+| heart:new grouped raw population | accuracy | 0.7298050139275766 | `COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | 0.7298050139275766/0.7887982895497743 |
+| heart:new grouped raw population | roc_auc | 0.7887982895497743 | `COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | 0.7298050139275766/0.7887982895497743 |
 | heart:historical raw_raw standalone | accuracy | 0.715734590386401 | `HEART:CLEAN:raw_raw:XGBoost:none:max_f1:clean_v2` | 0.715734590386401/0.8019878596885586 |
 | heart:historical raw_raw standalone | roc_auc | 0.8019878596885586 | `HEART:CLEAN:raw_raw:XGBoost:none:max_f1:clean_v2` | 0.715734590386401/0.8019878596885586 |
 | heart:historical clean_clean standalone | accuracy | 0.7162506367804381 | `HEART:CLEAN:clean_clean:XGBoost:none:max_f1:clean_v2` | 0.7162506367804381/0.8009457650709573 |
@@ -31,7 +31,7 @@ Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averag
 | XGBoost | LDA | grouped_components | 42 | 79% / 86% / 52% / 59% | 72.9234% / 72.2900% / 73.9716% / 70.6832% | 15 sec | 17.86110451600007 | ok | COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:XGBoost:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1 | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; near-balanced sampling may be a no-op |
 | LogitBoost | LDA | grouped_components | 42 | 79% / 86% / 54% / 60% | not run | 14 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; near-balanced sampling may be a no-op |
 | PaRSEL | LDA | grouped_components | 42 | 98% / 95% / 94% / 97% | 72.6448% / 71.7635% / 74.1017% / 69.5683% | 10 sec | 79.24612517600008 | ok | COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1 | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner; source size differs; near-balanced sampling may be a no-op |
-| PaRSEL | LDA | grouped_true_meta | 42 | 98% / 95% / 94% / 97% | not run | 10 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner; source size differs; near-balanced sampling may be a no-op |
+| PaRSEL | LDA | grouped_true_meta | 42 | 98% / 95% / 94% / 97% | 72.9805% / 71.7581% / 75.1055% / 68.6964% | 10 sec | 32.596472076000055 | ok | COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1 | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner; source size differs; near-balanced sampling may be a no-op |
 
 ## Historical heart rows (not newly certified)
 
@@ -60,6 +60,7 @@ Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averag
 | `COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:XGBoost:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | ok | XGBoost/ProWRAS_reimplementation/LDA | 0.7292336261695593 | 0.788108683701791 |
 | `COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:LoRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | ok | PaRSEL/LoRAS_reimplementation/LDA | 0.726448110849225 | 0.7834842098003183 |
 | `COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:XGBoost:LoRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | ok | XGBoost/LoRAS_reimplementation/LDA | 0.7292336261695593 | 0.788108683701791 |
+| `COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | ok | PaRSEL/ProWRAS_reimplementation/LDA | 0.7298050139275766 | 0.7887982895497743 |
 
 ## Change from the earlier heart observation
 
@@ -73,12 +74,13 @@ Baseline `HEART:CLEAN:clean_clean:XGBoost:none:max_f1:clean_v2`: accuracy 0.7162
 | XGBoost/ProWRAS_reimplementation/LDA/LogitBoost_surrogate; raw heart | `COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:XGBoost:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | 0.7292336261695593 | 0.788108683701791 | +1.298299 |
 | PaRSEL/LoRAS_reimplementation/LDA/LogitBoost_surrogate; raw heart | `COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:LoRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | 0.726448110849225 | 0.7834842098003183 | +1.019747 |
 | XGBoost/LoRAS_reimplementation/LDA/LogitBoost_surrogate; raw heart | `COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:XGBoost:LoRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | 0.7292336261695593 | 0.788108683701791 | +1.298299 |
-- ProWRAS: recorded evidence: ok=2. See exact configuration rows above; failed/missing rows establish no improvement.
+| PaRSEL/ProWRAS_reimplementation/LDA/LogitBoost_true; raw heart | `COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | 0.7298050139275766 | 0.7887982895497743 | +1.355438 |
+- ProWRAS: recorded evidence: ok=3. See exact configuration rows above; failed/missing rows establish no improvement.
 - LoRAS: recorded evidence: ok=2. See exact configuration rows above; failed/missing rows establish no improvement.
-- True LogitBoost: planned — not run. See exact configuration rows above; failed/missing rows establish no improvement.
+- True LogitBoost: recorded evidence: ok=1. See exact configuration rows above; failed/missing rows establish no improvement.
 - Training CV tuning: planned — not run. See exact configuration rows above; failed/missing rows establish no improvement.
 
-Across these eligible saved rows, >95% accuracy reached: **no**; at least the paper's 98% reached: **no**. Observed maximum: 0.7292336261695593 (`COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:XGBoost:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1`). Historical stack OOF limitations are excluded from this verdict.
+Across these eligible saved rows, >95% accuracy reached: **no**; at least the paper's 98% reached: **no**. Observed maximum: 0.7298050139275766 (`COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1`). Historical stack OOF limitations are excluded from this verdict.
 
 ## Matched protocol gap
 
