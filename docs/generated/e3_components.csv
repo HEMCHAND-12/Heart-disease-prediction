@@ -1,0 +1,3 @@
+run_key,track,model,bases,meta,sampler,reducer,status,accuracy,roc_auc,fit_seconds,error
+"COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost,LightGBM:seed42:components_v1",diabetes,PaRSEL,"[""PAC"", ""Ridge"", ""SGD"", ""XGBoost"", ""LightGBM""]",LogitBoost_surrogate,ROS,none,ok,0.9685515724213789,0.9728593583764307,141.16965633300015,
+"COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost,CatBoost:seed42:components_v1",diabetes,PaRSEL,"[""PAC"", ""Ridge"", ""SGD"", ""XGBoost"", ""CatBoost""]",LogitBoost_surrogate,ROS,none,ok,0.9685015749212539,0.9733004785980838,152.81766439199964,

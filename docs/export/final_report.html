@@ -1868,7 +1868,7 @@ rows, and the duplicate-key anomaly is recorded in the ledger audit.</p>
 </tbody>
 </table>
 <h3>Component evaluation ledger</h3>
-<p>Recorded rows: 10. Status counts: {'ok': 10}.
+<p>Recorded rows: 12. Status counts: {'ok': 12}.
 Duplicate component run keys: 0. No component is selected by test performance.</p>
 <p>&lt;!-- PAPER-PROTOCOL-REPLICATION:END --&gt;</p>
 <h2>Limitations</h2>
@@ -1921,11 +1921,43 @@ doi: <a href="https://doi.org/10.1109/ACCESS.2023.3325681">10.1109/ACCESS.2023.3
 <h2>Generated paper Tables 3–12 and current evaluation status</h2>
 <p>Generated from <code>docs/generated/paper_comparison.json</code>; earlier report sections retain their frozen historical run scope. <code>ok</code> means a measured ledger row, not exact paper comparability or clinical validity. Missing cells read <strong>not run</strong>. Surrogate/true learners and reimplementations are explicit.</p>
 <ul>
-<li>E3 evaluation: planned — not run</li>
+<li>E3 evaluation: recorded evidence: ok=2</li>
 <li>J8 training CV checkpoints: planned — not run</li>
 <li>J8 tuned evaluation: planned — not run</li>
 <li>E8 shared-feature evaluation: planned — not run</li>
 </ul>
+<h3>E3 recorded component evaluations</h3>
+<p>Source: <code>generated/e3_components.csv</code>. These extensions add base learners to the fixed stack; they are separate from paper-table cells. No pending result is inferred.</p>
+<table>
+<thead>
+<tr>
+  <th>Track</th>
+  <th>Model / bases</th>
+  <th>Status</th>
+  <th style="text-align:right">Accuracy</th>
+  <th style="text-align:right">ROC-AUC</th>
+  <th>Run key</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>diabetes</td>
+  <td>PaRSEL / [&quot;PAC&quot;, &quot;Ridge&quot;, &quot;SGD&quot;, &quot;XGBoost&quot;, &quot;LightGBM&quot;]</td>
+  <td>ok</td>
+  <td style="text-align:right">0.9685515724213789</td>
+  <td style="text-align:right">0.9728593583764307</td>
+  <td><code>COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost,LightGBM:seed42:components_v1</code></td>
+</tr>
+<tr>
+  <td>diabetes</td>
+  <td>PaRSEL / [&quot;PAC&quot;, &quot;Ridge&quot;, &quot;SGD&quot;, &quot;XGBoost&quot;, &quot;CatBoost&quot;]</td>
+  <td>ok</td>
+  <td style="text-align:right">0.9685015749212539</td>
+  <td style="text-align:right">0.9733004785980838</td>
+  <td><code>COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost,CatBoost:seed42:components_v1</code></td>
+</tr>
+</tbody>
+</table>
 <h3>Published Table 3: current component comparison</h3>
 <p>Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averaging conventions are not fully specified. Paper times are raw printed strings; our fit timers and hardware differ.</p>
 <table>

@@ -1,0 +1,12 @@
+{
+  "checked": "2026-12-07T21:51:27+05:30",
+  "reason": "Persistence stop condition: tmux was unavailable; the detached setsid/nohup runner received an interruption at 2026-12-07T10:02:49+05:30 when the agent turn was interrupted. Its child was killed and markers preserved. No further production launches from this environment. Survival across closing the window is unverified.",
+  "resume_commands": [
+    "tmux new -s run",
+    "cd ~/\"Major project\" && source .venv/bin/activate",
+    "PYTHONPATH=. python -m scripts.run_queue --list",
+    "PYTHONPATH=. python -m scripts.run_queue --run --only J4 --stop-on-error",
+    "PYTHONPATH=. python -m scripts.execute_master --boundary-only J4",
+    "PYTHONPATH=. python -m scripts.execute_master --from-job J5"
+  ]
+}

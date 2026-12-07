@@ -187,8 +187,9 @@ def workflow_state(root, track, retry=None, config_path=None):
     from scripts.run_queue import rows
     config, _ = load_config(config_path)
     search = identity(root, track, config_path)
-    if unique_terminal(rows(root / "results" / "tuning_results.csv"), search):
-        return "done", "terminal tuned evaluation; never rescored"
+    terminal = unique_terminal(rows(root / "results" / "tuning_results.csv"), search)
+    if terminal:
+        return "done", f"terminal {terminal['status']}: {terminal['run_key']} (never rescored)"
     if blocked_marker(root, search, retry, True):
         return "blocked", "tuning final-test marker requires an explicit new recovery version"
     records = rows(root / "results" / "tuning_cv.csv")

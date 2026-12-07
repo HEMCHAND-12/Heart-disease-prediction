@@ -41,6 +41,18 @@ def test_frozen_budget_rejects_drift(setup):
         search.load_config(path)
 
 
+@pytest.mark.parametrize("status", ["ok", "failed"])
+def test_terminal_search_status_retains_outcome_for_supervisor(setup, status):
+    from scripts.run_queue import append_csv
+    root, path, _, _, _ = setup
+    logical = search.identity(root, "diabetes", path)
+    key = logical + ":search_v1"
+    append_csv(root / "results" / "tuning_results.csv", search.FINAL_FIELDS,
+               {"identity": logical, "run_key": key, "status": status})
+    state, reason = search.workflow_state(root, "diabetes", config_path=path)
+    assert state == "done" and f"terminal {status}: {key}" in reason
+
+
 def test_group_folds_keep_duplicate_predictors_and_conflicting_labels_together(setup):
     _, _, _, X, y = setup
     for fit, valid in search.grouped_folds(X, y, 3, 42):

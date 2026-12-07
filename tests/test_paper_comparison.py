@@ -109,3 +109,17 @@ def test_tuning_marker_blocks_only_the_selected_model_slot(tmp_path):
     table = [r for r in rows if r["paper_table"] == 4]
     assert next(r for r in table if r["model"] == "XGBoost")["status"] == "blocked"
     assert next(r for r in table if r["model"] == "PAC")["status"] == "missing"
+
+
+def test_e3_results_remain_separate_and_partial_in_generated_outputs(tmp_path):
+    path = tmp_path / "results" / "component_experiments.csv"
+    write(path, [example(model="PaRSEL", bases='["PAC", "Ridge", "SGD", "XGBoost", "LightGBM"]'),
+                 example(run_key="synthetic:cat", model="CatBoost", status="failed", error="synthetic timeout")])
+    summary = comparison.write_outputs(tmp_path)
+    assert len(summary["e3_results"]) == 2
+    with (tmp_path / "docs" / "generated" / "e3_components.csv").open() as stream:
+        assert len(list(csv.DictReader(stream))) == 2
+    table = refresh_reports.e3_table(summary)
+    assert "synthetic:component" in table and "synthetic:cat" in table and "not run" in table
+    deck = refresh_reports.slides(tmp_path, summary, refresh_reports.current_status(tmp_path, summary))
+    assert "E3: recorded expanded" in deck and "synthetic:component" in deck

@@ -23,7 +23,7 @@ Use the generated tables and exact run keys during the viva. Code tests are not 
 19. **What do the separate operating thresholds mean?** Historical model thresholds were frozen on training-side validation. The new tuning/shared-feature experiments instead use their explicitly fixed threshold. Scores are not automatically calibrated probabilities.
 20. **Why report more than accuracy?** Class imbalance and threshold trade-offs require precision, recall, F1 and ranking metrics. The paper's F1 averaging conventions are not fully specified; this project reports binary F1 explicitly.
 21. **What can be claimed about LightGBM/CatBoost?** Definitions and synthetic tests exist. Their project evaluation is only established by corresponding ledger rows; the generated slides preserve planned/not-run status otherwise.
-22. **What remains unverified?** Full-size new tuning and external runs, Pima source authentication and measurement equivalence, original-author sampler equivalence, and clinical generalisation. Word export availability is checked by the export command; installation alone is not an exported artifact.
+22. **What remains unverified?** The generated ledger-bound answers below establish which full-size runs exist. Pima source authentication and measurement equivalence, original-author sampler equivalence, subject-level independence without patient identifiers, and clinical generalisation remain unverified. Export files are separately hashed in docs/export/manifest.json.
 
 ## Frozen historical model rows
 
@@ -41,8 +41,8 @@ Retrospective maxima are descriptive, not model selection; no deployment or furt
 
 | Evaluation population | Metric | Observed maximum | Run key | Accuracy / AUC for that row |
 |---|---|---:|---|---|
-| diabetes:new grouped raw population | accuracy | 0.9528523573821309 | `COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | 0.9528523573821309/0.8511017077176755 |
-| diabetes:new grouped raw population | roc_auc | 0.9494913810560015 | `COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:XGBoost:LoRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | 0.8666566671666417/0.9494913810560015 |
+| diabetes:new grouped raw population | accuracy | 0.9685515724213789 | `COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost,LightGBM:seed42:components_v1` | 0.9685515724213789/0.9728593583764307 |
+| diabetes:new grouped raw population | roc_auc | 0.9733004785980838 | `COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost,CatBoost:seed42:components_v1` | 0.9685015749212539/0.9733004785980838 |
 | heart:new grouped raw population | accuracy | 0.7298050139275766 | `COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | 0.7298050139275766/0.7887982895497743 |
 | heart:new grouped raw population | roc_auc | 0.7887982895497743 | `COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | 0.7298050139275766/0.7887982895497743 |
 | heart:historical raw_raw standalone | accuracy | 0.715734590386401 | `HEART:CLEAN:raw_raw:XGBoost:none:max_f1:clean_v2` | 0.715734590386401/0.8019878596885586 |
@@ -52,7 +52,7 @@ Retrospective maxima are descriptive, not model selection; no deployment or furt
 | heart:historical clean_rawtest standalone | accuracy | 0.7174487536604528 | `HEART:CLEAN:clean_rawtest:XGBoost:none:max_f1:clean_v2` | 0.7174487536604528/0.8018433496616196 |
 | heart:historical clean_rawtest standalone | roc_auc | 0.8018433496616196 | `HEART:CLEAN:clean_rawtest:XGBoost:none:max_f1:clean_v2` | 0.7174487536604528/0.8018433496616196 |
 
-- E3 evaluation: planned — not run.
+- E3 evaluation: recorded evidence: ok=2.
 - J8 training CV checkpoints: planned — not run.
 - J8 tuned evaluation: planned — not run.
 - E8 shared-feature evaluation: planned — not run.

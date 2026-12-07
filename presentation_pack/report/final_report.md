@@ -738,7 +738,7 @@ Coverage counts logical configurations, not raw rows or operating thresholds. Th
 
 ### Component evaluation ledger
 
-Recorded rows: 10. Status counts: {'ok': 10}.
+Recorded rows: 12. Status counts: {'ok': 12}.
 Duplicate component run keys: 0. No component is selected by test performance.
 
 <!-- PAPER-PROTOCOL-REPLICATION:END -->
@@ -796,10 +796,19 @@ Current evaluation status is generated below from ledger rows. E8 is a separate 
 
 Generated from `docs/generated/paper_comparison.json`; earlier report sections retain their frozen historical run scope. `ok` means a measured ledger row, not exact paper comparability or clinical validity. Missing cells read **not run**. Surrogate/true learners and reimplementations are explicit.
 
-- E3 evaluation: planned — not run
+- E3 evaluation: recorded evidence: ok=2
 - J8 training CV checkpoints: planned — not run
 - J8 tuned evaluation: planned — not run
 - E8 shared-feature evaluation: planned — not run
+
+### E3 recorded component evaluations
+
+Source: `generated/e3_components.csv`. These extensions add base learners to the fixed stack; they are separate from paper-table cells. No pending result is inferred.
+
+| Track | Model / bases | Status | Accuracy | ROC-AUC | Run key |
+|---|---|---|---:|---:|---|
+| diabetes | PaRSEL / ["PAC", "Ridge", "SGD", "XGBoost", "LightGBM"] | ok | 0.9685515724213789 | 0.9728593583764307 | `COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost,LightGBM:seed42:components_v1` |
+| diabetes | PaRSEL / ["PAC", "Ridge", "SGD", "XGBoost", "CatBoost"] | ok | 0.9685015749212539 | 0.9733004785980838 | `COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost,CatBoost:seed42:components_v1` |
 
 ### Published Table 3: current component comparison
 

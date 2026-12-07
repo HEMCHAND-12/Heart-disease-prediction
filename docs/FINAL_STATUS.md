@@ -2,12 +2,31 @@
 
 Generated from current immutable ledgers. **not run** is never a zero score. A live pre-fit marker is shown as blocked/in progress until its terminal row exists.
 
+## Execution stop
+
+Persistence stop condition: tmux was unavailable; the detached setsid/nohup runner received an interruption at 2026-12-07T10:02:49+05:30 when the agent turn was interrupted. Its child was killed and markers preserved. No further production launches from this environment. Survival across closing the window is unverified.
+
+Verified: 2026-12-07T21:51:27+05:30. At this inspection no queue remained running. J2/J3 had finished; J4 had produced two terminal rows before interruption. J5/J6/J8/J7 had not been launched by this execution; J9 lacked native data/provenance. Current coverage is listed below.
+
+Resume from the user's own persistent terminal (default commands preserve and skip the interrupted cell):
+
+```bash
+tmux new -s run
+cd ~/"Major project" && source .venv/bin/activate
+PYTHONPATH=. python -m scripts.run_queue --list
+PYTHONPATH=. python -m scripts.run_queue --run --only J4 --stop-on-error
+PYTHONPATH=. python -m scripts.execute_master --boundary-only J4
+PYTHONPATH=. python -m scripts.execute_master --from-job J5
+```
+
+The combined LightGBM+CatBoost stack has a blocking pre-fit marker and no terminal row. Do not delete it. Recovery is a separate reviewed action under a new version, not an automatic retry.
+
 Retrospective maxima are descriptive, not model selection; no deployment or further tuning uses these test rankings. Different populations are listed separately.
 
 | Evaluation population | Metric | Observed maximum | Run key | Accuracy / AUC for that row |
 |---|---|---:|---|---|
-| diabetes:new grouped raw population | accuracy | 0.9528523573821309 | `COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | 0.9528523573821309/0.8511017077176755 |
-| diabetes:new grouped raw population | roc_auc | 0.9494913810560015 | `COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:XGBoost:LoRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | 0.8666566671666417/0.9494913810560015 |
+| diabetes:new grouped raw population | accuracy | 0.9685515724213789 | `COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost,LightGBM:seed42:components_v1` | 0.9685515724213789/0.9728593583764307 |
+| diabetes:new grouped raw population | roc_auc | 0.9733004785980838 | `COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost,CatBoost:seed42:components_v1` | 0.9685015749212539/0.9733004785980838 |
 | heart:new grouped raw population | accuracy | 0.7298050139275766 | `COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | 0.7298050139275766/0.7887982895497743 |
 | heart:new grouped raw population | roc_auc | 0.7887982895497743 | `COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | 0.7298050139275766/0.7887982895497743 |
 | heart:historical raw_raw standalone | accuracy | 0.715734590386401 | `HEART:CLEAN:raw_raw:XGBoost:none:max_f1:clean_v2` | 0.715734590386401/0.8019878596885586 |
@@ -27,7 +46,7 @@ Retrospective maxima are descriptive, not model selection; no deployment or furt
 | heart_clean_v1 | 104 | {'ok': 102, 'failed': 2} | 2 | 68 |
 | heart_clean_v2 | 38 | {'started': 13, 'ok': 24, 'interrupted': 1} | 0 | 0 |
 | paper_protocol_replication | 118 | {'ok': 118} | 0 | 0 |
-| component_experiments | 10 | {'ok': 10} | 0 | 0 |
+| component_experiments | 12 | {'ok': 12} | 0 | 0 |
 
 ## Required method coverage
 
@@ -71,7 +90,7 @@ Counts below require the new component/tuning/external ledgers. Legacy results r
 | Model PaRSEL | heart | not run | 2 / 0 / 30 | terminal ok: COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1; terminal ok: COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:LoRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1 |
 | True LogitBoost comparison | diabetes | done | 2 / 0 / 0 | terminal ok: COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1; terminal ok: COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1 |
 | True LogitBoost comparison | heart | done | 2 / 0 / 0 | terminal ok: COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1; terminal ok: COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1 |
-| E3: LightGBM/CatBoost | diabetes | not run | 0 / 0 / 5 | No terminal row for all required cells; see exact cell inventory below |
+| E3: LightGBM/CatBoost | diabetes | blocked | 2 / 0 / 3 | terminal ok: COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost,LightGBM:seed42:components_v1; terminal ok: COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost,CatBoost:seed42:components_v1; pre-fit marker without terminal evidence: COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost,LightGBM,CatBoost:seed42:components_v1 |
 | E3: LightGBM/CatBoost | heart | not run | 0 / 0 / 5 | No terminal row for all required cells; see exact cell inventory below |
 | Fixed protocol A/C | diabetes | not run | 1 / 0 / 7 | terminal ok: paper_protocol:diabetes:A_literal_reduce_first:seed42:ROS:LDA:PaRSEL:v2 |
 | Fixed protocol A/C | heart | not run | 0 / 0 / 2 | No terminal row for all required cells; see exact cell inventory below |
@@ -134,9 +153,9 @@ Default resume skips terminal rows, including failures, and blocks interrupted m
 | J3 diabetes grouped ProWRAS_reimplementation LDA PaRSEL meta=LogitBoost_true bases=PAC,Ridge,SGD,XGBoost seed=42 | done | `terminal ok: COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | `PYTHONPATH=. python -m scripts.run_queue --run --only J3 --track diabetes --stop-on-error` |
 | J3 heart grouped ProWRAS_reimplementation LDA PaRSEL meta=LogitBoost_surrogate bases=PAC,Ridge,SGD,XGBoost seed=42 | done | `terminal ok: COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | `PYTHONPATH=. python -m scripts.run_queue --run --only J3 --track heart --stop-on-error` |
 | J3 heart grouped ProWRAS_reimplementation LDA PaRSEL meta=LogitBoost_true bases=PAC,Ridge,SGD,XGBoost seed=42 | done | `terminal ok: COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | `PYTHONPATH=. python -m scripts.run_queue --run --only J3 --track heart --stop-on-error` |
-| J4 diabetes grouped ROS none PaRSEL meta=LogitBoost_surrogate bases=PAC,Ridge,SGD,XGBoost,LightGBM seed=42 | not run | `COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost,LightGBM:seed42:components_v1` | `PYTHONPATH=. python -m scripts.run_queue --run --only J4 --track diabetes --stop-on-error` |
-| J4 diabetes grouped ROS none PaRSEL meta=LogitBoost_surrogate bases=PAC,Ridge,SGD,XGBoost,CatBoost seed=42 | not run | `COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost,CatBoost:seed42:components_v1` | `PYTHONPATH=. python -m scripts.run_queue --run --only J4 --track diabetes --stop-on-error` |
-| J4 diabetes grouped ROS none PaRSEL meta=LogitBoost_surrogate bases=PAC,Ridge,SGD,XGBoost,LightGBM,CatBoost seed=42 | not run | `COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost,LightGBM,CatBoost:seed42:components_v1` | `PYTHONPATH=. python -m scripts.run_queue --run --only J4 --track diabetes --stop-on-error` |
+| J4 diabetes grouped ROS none PaRSEL meta=LogitBoost_surrogate bases=PAC,Ridge,SGD,XGBoost,LightGBM seed=42 | done | `terminal ok: COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost,LightGBM:seed42:components_v1` | `PYTHONPATH=. python -m scripts.run_queue --run --only J4 --track diabetes --stop-on-error` |
+| J4 diabetes grouped ROS none PaRSEL meta=LogitBoost_surrogate bases=PAC,Ridge,SGD,XGBoost,CatBoost seed=42 | done | `terminal ok: COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost,CatBoost:seed42:components_v1` | `PYTHONPATH=. python -m scripts.run_queue --run --only J4 --track diabetes --stop-on-error` |
+| J4 diabetes grouped ROS none PaRSEL meta=LogitBoost_surrogate bases=PAC,Ridge,SGD,XGBoost,LightGBM,CatBoost seed=42 | blocked | `pre-fit marker without terminal evidence: COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost,LightGBM,CatBoost:seed42:components_v1` | `PYTHONPATH=. python -m scripts.run_queue --run --only J4 --track diabetes --stop-on-error` |
 | J4 diabetes grouped ROS none LightGBM meta=LogitBoost_surrogate bases=PAC,Ridge,SGD,XGBoost seed=42 | not run | `COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:LightGBM:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | `PYTHONPATH=. python -m scripts.run_queue --run --only J4 --track diabetes --stop-on-error` |
 | J4 diabetes grouped ROS none CatBoost meta=LogitBoost_surrogate bases=PAC,Ridge,SGD,XGBoost seed=42 | not run | `COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:CatBoost:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1` | `PYTHONPATH=. python -m scripts.run_queue --run --only J4 --track diabetes --stop-on-error` |
 | J4 heart grouped ROS none PaRSEL meta=LogitBoost_surrogate bases=PAC,Ridge,SGD,XGBoost,LightGBM seed=42 | not run | `COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost,LightGBM:seed42:components_v1` | `PYTHONPATH=. python -m scripts.run_queue --run --only J4 --track heart --stop-on-error` |
@@ -522,3 +541,8 @@ Default resume skips terminal rows, including failures, and blocks interrupted m
 
 Append-only/new-duplicate audit: no new flags.
 Legacy duplicate keys are retained; full protocol grids are incomplete. Published-author implementation equivalence, measurement equivalence and clinical generalisation are unverified. Native Pima/provenance are required; do not adapt it to the final eight-feature model.
+
+Report verifier:
+
+- known_flags: ['clean_v1 ledger has 68 duplicate run-key rows', 'Paper-protocol report verification could not complete: Paper-protocol grid is incomplete: 59 of 1152 rows']
+- new_flags: []

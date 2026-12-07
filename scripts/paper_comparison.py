@@ -172,11 +172,18 @@ def write_outputs(root=ROOT, catalog_path=None):
             writer.writeheader(); writer.writerows(selected)
         (output / f"paper_table_{table:02}.md").write_text(f"# Paper Table {table}: evidence comparison\n\n" + markdown(selected) + "\n")
     summary = {"paper_source_sha256": catalog["source_sha256"], "rows": records,
+               "e3_results": [r for r in ledgers["component_experiments"] if r.get("model") in ("LightGBM", "CatBoost")
+                              or any(name in r.get("bases", "") for name in ("LightGBM", "CatBoost"))],
                "protocol_comparisons": fixed_comparisons(ledgers["paper_protocol_replication"]),
                "tuning_results": ledgers["tuning_results"], "external_results": ledgers["external_validation"],
                "historical_final_results": [r for r in ledgers["extension_results"] + ledgers["heart_experiments"] if r.get("status") == "ok" and r.get("run_key") in (
                    "FINAL:test:max_f1:SMOTE:LogitBoost_style", "HEART:FINAL_TEST:max_f1:LogitBoost_surrogate:RFE:seed42")],
                "source_hashes": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (root / "results").glob("*.csv") if p.name in {f"{n}.csv" for n in ledgers}}}
+    fields = ("run_key", "track", "model", "bases", "meta", "sampler", "reducer", "status", "accuracy", "roc_auc", "fit_seconds", "error")
+    with (output / "e3_components.csv").open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore", lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(summary["e3_results"])
     (output / "paper_comparison.json").write_text(json.dumps(summary, indent=2) + "\n")
     return summary
 

@@ -1,5 +1,38 @@
 # Ordered terminal queue — execution update 2026-12-07
 
+## Current stop and exact resume
+
+The detached setsid/nohup fallback received an interruption at **2026-12-07 10:02:49 Asia/Kolkata** when the agent turn was interrupted. Its fitting child was killed and the queue lock released. tmux was unavailable. The runner therefore did not survive this interruption, so the master's persistence stop condition applies: **no further production experiments will be launched from this environment**. The host/window-closing survival guarantee is unverified. This is an interrupted attempt, not a failed or timeout ledger row. J2 and J3 are complete; J4 has two successful diabetes stacks, seven cells not run, and one interrupted combined-stack cell blocked by its original marker.
+
+Run this in **your own terminal**, after checking no queue/master is alive:
+
+```bash
+tmux new -s run
+cd ~/"Major project" && source .venv/bin/activate
+PYTHONPATH=. python -m scripts.run_queue --list
+PYTHONPATH=. python -m scripts.run_queue --run --only J4 --stop-on-error
+PYTHONPATH=. python -m scripts.execute_master --boundary-only J4
+PYTHONPATH=. python -m scripts.execute_master --from-job J5
+# detach: Ctrl+B then D; reattach: tmux attach -t run
+# check: make queue-status
+```
+
+If tmux is not installed, install it from your terminal (`sudo apt install tmux`) before starting. The default J4 command **skips the blocked combined stack** and runs the other pending cells. Its exit 2 reports incompleteness; execute the following commands on separate lines as shown. J5 onward run in the frozen order J5, J6, J8, J7, J9. The J7 wall cap is 24 hours, with diabetes first. J9 remains blocked without both native `data/pima.csv` and its matching provenance JSON. No Pima input was downloaded or adapted.
+
+The interrupted cell's existing key is:
+
+`COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost,LightGBM,CatBoost:seed42:components_v1`
+
+Only after reviewing that attempt and confirming recovery is appropriate, use a fresh version; existing terminal successes/failures will still be skipped:
+
+```bash
+PYTHONPATH=. python -m scripts.run_queue --dry-run --only J4 --retry-version recovery_20261207a
+PYTHONPATH=. python -m scripts.run_queue --run --only J4 --retry-version recovery_20261207a --stop-on-error
+PYTHONPATH=. python -m scripts.execute_master --boundary-only J4
+```
+
+The environment did not perform this recovery. No terminal score for that interrupted cell can be verified. Keep the original marker and all ledger rows.
+
 ## Authorised master execution
 
 Production execution began on 2026-12-07 using the explicitly authorised `setsid`/`nohup` fallback because tmux is unavailable. See `logs/queue_run.log`, `logs/master_run.log`, `logs/master_state.json`, and generated [FINAL_STATUS.md](FINAL_STATUS.md). Only start the commands below when `make queue-status` and the master PID/lock show no live runner. No command pushes.

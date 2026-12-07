@@ -38,6 +38,16 @@ def primary(summary, table):
     return [r for r in summary["rows"] if r["paper_table"] == table and r["variant"] in ("grouped_components", "grouped_true_meta", "training_CV_selected")]
 
 
+def e3_table(summary):
+    lines = ["| Track | Model / bases | Status | Accuracy | ROC-AUC | Run key |", "|---|---|---|---:|---:|---|"]
+    for row in summary.get("e3_results", []):
+        measured = row.get("status") == "ok"
+        lines.append(f"| {row['track']} | {row['model']} / {row['bases']} | {row['status']} | {row.get('accuracy', 'not run') if measured else 'not run'} | {row.get('roc_auc', 'not run') if measured else 'not run'} | `{row['run_key']}` |")
+    if len(lines) == 2:
+        lines.append("| not run | No E3 terminal rows | missing | not run | not run | not run |")
+    return "\n".join(lines)
+
+
 def heart_review(root, summary):
     from scripts.final_status import maximum, metric_inventory, metric_lines
     lines = ["# Heart target review — generated from ledgers", "",
@@ -112,6 +122,15 @@ def slides(root, summary, statuses):
                 "Code availability and successful evaluation are separate. This deck never fills missing cells with targets.</p>")]
     sections.append("<h2>Evaluation status</h2>" + "".join(f"<p>{html.escape(name)}: {html.escape(value)}</p>" for name, value in statuses.items()) +
                     "<p>ProWRAS/LoRAS: re-implementation, not reference code. Surrogate and true LogitBoost remain distinct.</p>")
+    if summary.get("e3_results"):
+        rendered = "<table><thead><tr><th>Track / model / bases</th><th>Status</th><th>Accuracy / AUC</th><th>Run key</th></tr></thead><tbody>"
+        for row in summary["e3_results"]:
+            measured = row.get("status") == "ok"
+            values = (f"{row['track']} / {row['model']} / {row['bases']}", row["status"],
+                      f"{row.get('accuracy')} / {row.get('roc_auc')}" if measured else "not run", row["run_key"])
+            rendered += "<tr>" + "".join(f"<td>{html.escape(value)}</td>" for value in values) + "</tr>"
+        rendered += "</tbody></table>"
+        sections.append("<h2>E3: recorded expanded base-learner results</h2>" + rendered + "<p>Only terminal ledger rows are displayed. Pending configurations remain not run; no test ranking selects a model.</p>")
     historical = summary.get("historical_final_results", [])
     if historical:
         content = "<h2>Frozen historical final-model rows</h2><p>These are the previously saved models, not new J8/J9 results or configuration-matched paper reproductions.</p>"
@@ -148,6 +167,7 @@ def refresh(root, summary=None):
              "`ok` means a measured ledger row, not exact paper comparability or clinical validity. "
              "Missing cells read **not run**. Surrogate/true learners and reimplementations are explicit."), ""]
     block += [f"- {name}: {text}" for name, text in statuses.items()]
+    block += ["", "### E3 recorded component evaluations", "", "Source: `generated/e3_components.csv`. These extensions add base learners to the fixed stack; they are separate from paper-table cells. No pending result is inferred.", "", e3_table(summary)]
     for table in range(3, 13):
         block += ["", f"### Published Table {table}: current component comparison", "", markdown(primary(summary, table)), "",
                   f"Historical and matched paper-protocol variants: [generated Table {table}](generated/paper_table_{table:02}.md)."]
@@ -167,6 +187,8 @@ def refresh(root, summary=None):
     if viva.exists():
         viva_text = viva.read_text().replace("The optional Word renderer also needs python-docx in the current environment.",
                                             "Word export availability is checked by the export command; installation alone is not an exported artifact.")
+        viva_text = re.sub(r"22\. \*\*What remains unverified\?\*\*[^\n]*",
+                           "22. **What remains unverified?** The generated ledger-bound answers below establish which full-size runs exist. Pima source authentication and measurement equivalence, original-author sampler equivalence, subject-level independence without patient identifiers, and clinical generalisation remain unverified. Export files are separately hashed in docs/export/manifest.json.", viva_text)
         details = ["## Current ledger-bound viva answers", "", *metric_lines(root), ""]
         details += [f"- {name}: {value}." for name, value in statuses.items()]
         details += ["", "For each protocol claim use these fixed pairs; A is paper protocol - not a valid generalisation estimate:", ""]

@@ -8,9 +8,19 @@ from pathlib import Path
 def export(source, output):
     try:
         from docx import Document
+        from docx.enum.section import WD_ORIENT
+        from docx.oxml import OxmlElement
+        from docx.shared import Cm, Pt
     except ImportError as error:
         raise RuntimeError("Word export requires optional python-docx. Install with: python -m pip install python-docx") from error
     document = Document()
+    section = document.sections[0]
+    section.orientation = WD_ORIENT.LANDSCAPE
+    section.page_width, section.page_height = Cm(29.7), Cm(21)
+    section.left_margin = section.right_margin = Cm(1.2)
+    section.top_margin = section.bottom_margin = Cm(1.2)
+    document.styles["Normal"].font.name = "Arial"
+    document.styles["Normal"].font.size = Pt(9)
     lines = source.read_text().splitlines()
     i = 0
     while i < len(lines):
@@ -24,10 +34,15 @@ def export(source, output):
             if table_lines:
                 table = document.add_table(rows=0, cols=max(map(len, table_lines)))
                 table.style = "Table Grid"
-                for cells in table_lines:
+                for row_number, cells in enumerate(table_lines):
                     row = table.add_row()
+                    if row_number == 0:
+                        row._tr.get_or_add_trPr().append(OxmlElement("w:tblHeader"))
                     for cell, value in zip(row.cells, cells, strict=False):
                         cell.text = value
+                        for paragraph in cell.paragraphs:
+                            for run in paragraph.runs:
+                                run.font.size = Pt(7)
             continue
         if line.startswith("#"):
             depth = len(line) - len(line.lstrip("#"))

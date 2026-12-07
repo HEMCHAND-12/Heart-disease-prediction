@@ -118,6 +118,12 @@ def render(root=ROOT):
         raise ValueError("Queue inventory must use the active project root")
     evidence, cells = queue.Evidence(), queue.plan()
     lines = ["# Final execution status", "", "Generated from current immutable ledgers. **not run** is never a zero score. A live pre-fit marker is shown as blocked/in progress until its terminal row exists.", ""]
+    stop_path = root / "docs" / "execution_stop.json"
+    if stop_path.exists():
+        stop = json.loads(stop_path.read_text())
+        lines += ["## Execution stop", "", stop["reason"], "", f"Verified: {stop['checked']}. At this inspection no queue remained running. J2/J3 had finished; J4 had produced two terminal rows before interruption. J5/J6/J8/J7 had not been launched by this execution; J9 lacked native data/provenance. Current coverage is listed below.", "",
+                  "Resume from the user's own persistent terminal (default commands preserve and skip the interrupted cell):", "", "```bash", *stop["resume_commands"], "```", "",
+                  "The combined LightGBM+CatBoost stack has a blocking pre-fit marker and no terminal row. Do not delete it. Recovery is a separate reviewed action under a new version, not an automatic retry.", ""]
     lines += metric_lines(root)
     lines += ["", "## Ledger inventory", "", "| Ledger | Rows | Statuses | Timeout rows (subset of failed) | Duplicate keys |", "|---|---:|---|---:|---:|"]
     for name, stats in snapshot(root).items():
@@ -171,6 +177,11 @@ def render(root=ROOT):
     baseline = json.loads(baseline_path.read_text()) if baseline_path.exists() else {}
     lines += ["", "## Integrity and unresolved limits", "", f"Append-only/new-duplicate audit: {integrity(root, baseline) or 'no new flags'}.",
               "Legacy duplicate keys are retained; full protocol grids are incomplete. Published-author implementation equivalence, measurement equivalence and clinical generalisation are unverified. Native Pima/provenance are required; do not adapt it to the final eight-feature model."]
+    verification = root / "docs" / "verification_status.json"
+    if verification.exists():
+        lines += ["", "Report verifier:", ""]
+        for kind in ("known_flags", "new_flags"):
+            lines.append(f"- {kind}: {json.loads(verification.read_text()).get(kind, [])}")
     return "\n".join(lines) + "\n"
 
 
