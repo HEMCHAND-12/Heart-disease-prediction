@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -17,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def markdown_html(text):
     import mistune
     renderer = mistune.create_markdown(escape=True, plugins=["table"])
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
     style = "@page{size:A4 landscape;margin:14mm}body{font:10px Arial;color:#172b3a}table{border-collapse:collapse;width:100%;font-size:8px;table-layout:fixed}td,th{border:1px solid #aab9c4;padding:4px;overflow-wrap:anywhere}tr{break-inside:avoid}thead{display:table-header-group}pre,code{white-space:pre-wrap;overflow-wrap:anywhere}h1,h2,h3{break-after:avoid}img{max-width:100%}"
     return f'<!doctype html><html><head><meta charset="utf-8"><title>PaRSEL final report</title><style>{style}</style></head><body>{renderer(text)}</body></html>'
 

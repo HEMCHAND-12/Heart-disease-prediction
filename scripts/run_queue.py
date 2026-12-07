@@ -36,11 +36,11 @@ JOBS = {
     "J1": ("clean_v2 audit/remainder", ()),
     "J2": ("ProWRAS/LoRAS re-implementations + LDA", ()),
     "J3": ("true LogitBoost vs surrogate", ("J2",)),
-    "J4": ("LightGBM/CatBoost stacks and standalone", ()),
-    "J5": ("MWMOTE/RWOS + LDA/RFE", ()),
     "J6": ("prespecified protocol A vs C", ()),
-    "J7": ("remaining eight-balancer full grid", ("J2", "J5")),
+    "J4": ("LightGBM/CatBoost stacks and standalone", ()),
     "J8": ("frozen grouped training-only CV search", ()),
+    "J5": ("MWMOTE/RWOS + LDA/RFE", ()),
+    "J7": ("remaining eight-balancer full grid", ("J2", "J5")),
     "J9": ("Pima: separate diabetes_shared_features_v1 model", ()),
 }
 CLEAN_FIELDS = ("run_key", "job", "track", "dataset_variant", "model", "reducer", "status", "error",
@@ -131,7 +131,7 @@ def plan():
     for track in ("diabetes", "heart"):
         cells.append(Cell("J8", track, backend="tuning"))
     cells.append(Cell("J9", "diabetes", model="diabetes_shared_features_v1", sampler="none", backend="external"))
-    return cells
+    return sorted(cells, key=lambda cell: tuple(JOBS).index(cell.job))
 
 
 def ledger_path(cell):

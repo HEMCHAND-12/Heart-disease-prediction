@@ -20,6 +20,18 @@ clinical decision system.
 
 ## Executive Summary
 
+<!-- GENERATED-HEART-INTERPRETATION:START -->
+### Current observed heart result and sampling interpretation
+
+In 5 recorded heart ProWRAS/LoRAS re-implementation rows, the near-balanced policy **skipped sampling**. Training class counts before and after are identical: [28016, 27983]. These rows follow the configured no-balancing path and provide **no evidence of a ProWRAS or LoRAS sampling benefit**. The names identify requested re-implementations, not reference code; no synthetic observations were added in those final training fits.
+
+The 2 matched ProWRAS/LoRAS model pairs have identical recorded metrics. Prediction vectors were not saved in this component ledger, so equality of every individual prediction cannot be independently checked here.
+
+The largest eligible recorded heart accuracy is **72.9805%**, with ROC-AUC 0.788798, under `COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1`. No eligible saved heart result reached 95% or 98% accuracy. This is an observed result, not a theoretical ceiling or a forecast for unfinished experiments.
+
+Historical raw-heart XGBoost recorded ROC-AUC 0.801988 under `HEART:CLEAN:raw_raw:XGBoost:none:max_f1:clean_v2`. Accuracy depends on the decision threshold; AUC measures ranking. These model/reducer comparisons do not isolate threshold effects or establish a causal sampling improvement.
+<!-- GENERATED-HEART-INTERPRETATION:END -->
+
 This project evaluates the PaRSEL method described by Noor et al. and extends
 the study with leakage controls, model comparisons, frozen thresholds, and a
 separate cardiovascular experiment. The paper's main-table features and class
@@ -37,7 +49,7 @@ tests, calibration results, SHAP and subgroup summaries where available.
 The separate 70,000-row heart dataset produced 70.53% accuracy for the final
 surrogate + RFE model at max-F1. The screening threshold reached 89.98% test
 recall but only 40.55% specificity. The result is well below Table 12's
-reported 98% accuracy; its ProWRAS + LDA setup was unavailable and the source
+reported 98% accuracy; its ProWRAS + LDA setup was unavailable at that historical evaluation and the source
 has a different row count. The final heart estimator is a standalone
 LogitBoost-style surrogate, not the PaRSEL stack. Candidate timeouts and the
 fallback selection are recorded rather than hidden.
@@ -76,15 +88,15 @@ do not reproduce Table 12's ProWRAS + LDA setup.
 | Diabetes — precision | above 90% (often about 99%) | 74.72% | 96.90% | Not directly comparable: split and pipeline differ |
 | Diabetes — recall | about 67–70% | 70.06% | 66.18% | Not directly comparable: split and pipeline differ |
 | Diabetes — F1 | about 80% | 72.31% | 78.64% | Not directly comparable: split and pipeline differ |
-| Heart — accuracy | 98% | 71.52% | 70.53% | Not comparable: ProWRAS is unavailable; source size differs |
-| Heart — precision | 94% | 72.57% | 67.08% | Not comparable: ProWRAS is unavailable; source size differs |
-| Heart — recall | 97% | 69.14% | 80.57% | Not comparable: ProWRAS is unavailable; source size differs |
-| Heart — F1 | 95% | 70.81% | 73.21% | Not comparable: ProWRAS is unavailable; source size differs |
+| Heart — accuracy | 98% | 71.52% | 70.53% | Historical snapshot: ProWRAS unavailable then; current re-implementation skipped sampling; source size differs |
+| Heart — precision | 94% | 72.57% | 67.08% | Historical snapshot: ProWRAS unavailable then; current re-implementation skipped sampling; source size differs |
+| Heart — recall | 97% | 69.14% | 80.57% | Historical snapshot: ProWRAS unavailable then; current re-implementation skipped sampling; source size differs |
+| Heart — F1 | 95% | 70.81% | 73.21% | Historical snapshot: ProWRAS unavailable then; current re-implementation skipped sampling; source size differs |
 
 **Comparability:** the diabetes data matches the paper's primary data
 description, but the split, preprocessing, and surrogate implementation
 differ. The heart Table 12 ProWRAS + LDA cell is **not comparable** because
-ProWRAS is unavailable and the tracked source has 70,000 rather than
+ProWRAS was unavailable in that historical comparison; the new re-implementation follows the no-balancing path on these near-balanced heart splits. The tracked source has 70,000 rather than
 approximately 50,000 rows. All values above are measured report/ledger values
 or the paper's stated rounded claims; no missing metric is estimated.
 
@@ -127,7 +139,7 @@ Two additional variants are reported separately: the 76,916/19,230 exact-dedupli
 
 All encoders, train-fitted 1.5-IQR caps for age/BMI/HbA1c/glucose, scalers, reducers, samplers, OOF models, and tuning are learned inside training partitions only. PaRSEL meta-features are 5-fold stratified out-of-fold base-model scores. The meta-learner is scikit-learn `GradientBoostingClassifier(loss="log_loss")` configured as additive logistic boosting; it is a transparent surrogate, not canonical LogitBoost. Model-fit tasks run in killable child processes with a 600-second wall-clock limit; the parent records a failed row with a `timeout` reason if it terminates a child. Each Phase 1 run is checkpointed to `results/all_runs.csv`.
 
-The single isolated `smote-variants==1.0.1` wheel install completed with `--no-deps`, but import validation failed because `metric-learn` is absent. No retry or installation in the primary environment was made. ProWRAS, LoRAS, MWMOTE, and RWO are recorded unavailable; no alternative is mislabeled under those names.
+At the historical Phase 1 snapshot, the single isolated `smote-variants==1.0.1` wheel install completed with `--no-deps`, but import validation failed because `metric-learn` is absent. No retry or installation in the primary environment was made. ProWRAS, LoRAS, MWMOTE, and RWO were recorded unavailable in that snapshot. Current component availability and evaluated rows are reported separately below; ProWRAS and LoRAS are labelled re-implementations, not reference code.
 
 ### Phase 2: PaRSEL+ Proposal and progress
 
@@ -519,10 +531,12 @@ reduction, LDA, and RFE. RFE selects eight of the sixteen encoded inputs.
 
 The source has 35,021 negative and 34,979 positive labels. Its train and test
 class gaps are both below 1%, so ROS, SMOTE, and ADASYN are skipped under the
-predeclared no-op rule; no balancing benefit is claimed. ProWRAS is unavailable
-because `smote_variants` cannot be imported in this environment. Thus, a
-ProWRAS+LDA reproduction cell cannot be run. The full model/sampler/reducer
-grid and unavailable cells are in `results/heart_experiments.csv`; 12 initial
+predeclared no-op rule; no balancing benefit is claimed. In this historical
+ledger, ProWRAS was marked unavailable after the package import failed. Those
+statuses remain unchanged. The later labelled re-implementation rows are in
+`results/component_experiments.csv`; their heart sampling was skipped too,
+so they do not evaluate an active ProWRAS balancing effect. The historical
+grid and unavailable cells remain in `results/heart_experiments.csv`; 12 initial
 exploratory rows that did apply resampling are preserved but explicitly
 superseded and excluded from comparisons.
 
@@ -583,13 +597,13 @@ RFE kept 8 of 16 encoded inputs in every fitted RFE run.
 
 | Configuration | Accuracy | Precision | Recall | F1 | Verdict |
 |---|---:|---:|---:|---|
-| Noor et al. Table 12: ProWRAS + LDA | 98% | 94% | 97% | 95% | Not comparable: ProWRAS is unavailable here, and the source contains 70,000 rather than approximately 50,000 rows. |
+| Noor et al. Table 12: ProWRAS + LDA | 98% | 94% | 97% | 95% | Historical comparison: reference implementation unavailable then; source has 70,000 rather than approximately 50,000 rows. The later re-implementation skipped heart sampling. |
 | Closest available: PaRSEL + LDA, samplers skipped as no-ops | 71.52% | 72.57% | 69.14% | 70.81% | Not reproduced numerically; this is not the ProWRAS configuration. |
 | Final selected surrogate + RFE, max-F1 threshold | 70.53% | 67.08% | 80.57% | 73.21% | Not a configuration-matched comparison. |
 
 The reported Table 12 ProWRAS + LDA values are not reproduced by the available
 PaRSEL + LDA no-op comparison. The exact paper cell is **not comparable**
-because ProWRAS could not be imported and the source size differs. The full
+because the reference implementation was unavailable for that historical run and the source size differs. The later re-implementation follows the no-balancing path; its measured rows are reported separately above. The full
 metrics and confusion matrices for every available configuration are in the
 CSV ledger.
 
@@ -750,9 +764,9 @@ Duplicate component run keys: 0. No component is selected by test performance.
 - The primary Phase 1 baseline is a single seed-42 split and therefore does not measure between-seed variability. E1 adds repeated-seed CV for its listed model comparisons, but it does not turn every Phase 1 grid result into a multi-seed estimate.
 - The group-safe primary split and 1.5-IQR train-fitted winsorization are leakage controls but are not specified by Noor et al.
 - The LogitBoost-style additive logistic boosting model is a substitute, not canonical LogitBoost.
-- The specialized sampler wheel could not import without `metric-learn`; ProWRAS, LoRAS, MWMOTE, and RWOS sampler comparisons are unavailable under the no-retry rule.
+- Historical sampler-import failures remain in their original ledgers. Later labelled ProWRAS/LoRAS re-implementations and MWMOTE/RWOS package adapters were added; implementation availability does not establish a successful performance result for unrun cells.
 - The paper's title/target mismatch, omission of the term “diabetes,” inconsistent recall values, and incompletely specified split and runtime protocol limit numerical comparability.
-- The cardiovascular source has 70,000 rows compared with Table 12's approximate 50,000; ProWRAS is unavailable. This makes a direct reproduction verdict for the Table 12 configuration inappropriate even when selected metrics are numerically close.
+- The cardiovascular source has 70,000 rows compared with Table 12's approximate 50,000. The evaluated ProWRAS re-implementation skipped sampling under the near-balanced policy, so it supplies no evidence about the effect of active ProWRAS balancing. Source and implementation differences still prevent an exact Table 12 reproduction claim.
 - The highest mean-F1 heart CV candidate, XGBoost + RFE (0.7243), exceeded the 600-second full-training fit limit. XGBoost + LDA also timed out during full training; XGBoost without reduction and PaRSEL + RFE timed out during validation fitting. The saved surrogate + RFE is the highest-CV candidate whose required fits completed within the limit, not the unconstrained top-ranked candidate.
 - The validation-selected screening points trade specificity for recall. Diabetes screening specificity is 91.93%; heart screening specificity is 40.55%. In particular, the heart screening setting flags many negative cases, so its 89.98% test recall should not be presented without its confusion matrix and specificity.
 - The dataset is observational and its source/population/labeling process may introduce subgroup and geographic biases. It is not a clinical dataset for diagnosis.
@@ -1127,13 +1141,13 @@ Values: accuracy / F1 / precision / recall. Our F1 is binary; the paper's averag
 
 | Model | Reducer | Variant | Seed | Paper (%) | Ours (%) | Paper time | Our seconds | Status | Run key | Note |
 |---|---|---|---:|---|---|---|---|---|---|---|
-| PAC | LDA | grouped_components | 42 | 92% / 94% / 92% / 94% | not run | 15 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; near-balanced sampling may be a no-op |
-| Ridge | LDA | grouped_components | 42 | 79% / 86% / 53% / 60% | not run | 12 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; near-balanced sampling may be a no-op |
-| SGD | LDA | grouped_components | 42 | 81% / 88% / 97% / 81% | not run | 10 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; near-balanced sampling may be a no-op |
-| XGBoost | LDA | grouped_components | 42 | 79% / 86% / 52% / 59% | 72.9234% / 72.2900% / 73.9716% / 70.6832% | 15 sec | 17.86110451600007 | ok | COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:XGBoost:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1 | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; near-balanced sampling may be a no-op |
-| LogitBoost | LDA | grouped_components | 42 | 79% / 86% / 54% / 60% | not run | 14 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; near-balanced sampling may be a no-op |
-| PaRSEL | LDA | grouped_components | 42 | 98% / 95% / 94% / 97% | 72.6448% / 71.7635% / 74.1017% / 69.5683% | 10 sec | 79.24612517600008 | ok | COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1 | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner; source size differs; near-balanced sampling may be a no-op |
-| PaRSEL | LDA | grouped_true_meta | 42 | 98% / 95% / 94% / 97% | 72.9805% / 71.7581% / 75.1055% / 68.6964% | 10 sec | 32.596472076000055 | ok | COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1 | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner; source size differs; near-balanced sampling may be a no-op |
+| PAC | LDA | grouped_components | 42 | 92% / 94% / 92% / 94% | not run | 15 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; sampling status requires recorded class counts |
+| Ridge | LDA | grouped_components | 42 | 79% / 86% / 53% / 60% | not run | 12 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; sampling status requires recorded class counts |
+| SGD | LDA | grouped_components | 42 | 81% / 88% / 97% / 81% | not run | 10 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; sampling status requires recorded class counts |
+| XGBoost | LDA | grouped_components | 42 | 79% / 86% / 52% / 59% | 72.9234% / 72.2900% / 73.9716% / 70.6832% | 15 sec | 17.86110451600007 | ok | COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:XGBoost:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1 | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; sampling status requires recorded class counts; sampling was skipped by the near-balanced policy; unchanged class counts; no evidence of sampling benefit |
+| LogitBoost | LDA | grouped_components | 42 | 79% / 86% / 54% / 60% | not run | 14 sec | not run | missing |  | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; sampling status requires recorded class counts |
+| PaRSEL | LDA | grouped_components | 42 | 98% / 95% / 94% / 97% | 72.6448% / 71.7635% / 74.1017% / 69.5683% | 10 sec | 79.24612517600008 | ok | COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1 | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner; source size differs; sampling status requires recorded class counts; sampling was skipped by the near-balanced policy; unchanged class counts; no evidence of sampling benefit |
+| PaRSEL | LDA | grouped_true_meta | 42 | 98% / 95% / 94% / 97% | 72.9805% / 71.7581% / 75.1055% / 68.6964% | 10 sec | 32.596472076000055 | ok | COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1 | similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner; source size differs; sampling status requires recorded class counts; sampling was skipped by the near-balanced policy; unchanged class counts; no evidence of sampling benefit |
 
 Historical and matched paper-protocol variants: [generated Table 12](generated/paper_table_12.md).
 <!-- GENERATED-PAPER-COMPARISON:END -->

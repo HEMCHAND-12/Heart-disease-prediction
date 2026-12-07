@@ -5,8 +5,11 @@
     "tmux new -s run",
     "cd ~/\"Major project\" && source .venv/bin/activate",
     "PYTHONPATH=. python -m scripts.run_queue --list",
+    "PYTHONPATH=. python -m scripts.run_queue --run --only J6 --stop-on-error",
+    "PYTHONPATH=. python -m scripts.execute_master --boundary-only J6",
     "PYTHONPATH=. python -m scripts.run_queue --run --only J4 --stop-on-error",
     "PYTHONPATH=. python -m scripts.execute_master --boundary-only J4",
-    "PYTHONPATH=. python -m scripts.execute_master --from-job J5"
+    "PYTHONPATH=. python -m scripts.run_queue --run --only J8 --stop-on-error",
+    "PYTHONPATH=. python -m scripts.execute_master --boundary-only J8"
   ]
 }

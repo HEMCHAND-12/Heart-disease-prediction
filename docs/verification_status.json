@@ -1,6 +1,6 @@
 {
-  "job": "J4",
-  "checked": "2026-12-07T21:53:24+05:30",
+  "job": "heart interpretation and protocol priority review",
+  "checked": "2026-12-07T22:07:33+05:30",
   "verifier_exit": 1,
   "known_flags": [
     "clean_v1 ledger has 68 duplicate run-key rows",

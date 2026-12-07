@@ -14984,7 +14984,7 @@
       "our_time": "not run",
       "run_key": "",
       "status": "missing",
-      "note": "similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; near-balanced sampling may be a no-op"
+      "note": "similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; sampling status requires recorded class counts"
     },
     {
       "paper_table": 12,
@@ -15014,7 +15014,7 @@
       "our_time": "not run",
       "run_key": "",
       "status": "missing",
-      "note": "similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; near-balanced sampling may be a no-op"
+      "note": "similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; sampling status requires recorded class counts"
     },
     {
       "paper_table": 12,
@@ -15044,7 +15044,7 @@
       "our_time": "not run",
       "run_key": "",
       "status": "missing",
-      "note": "similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; near-balanced sampling may be a no-op"
+      "note": "similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; sampling status requires recorded class counts"
     },
     {
       "paper_table": 12,
@@ -15074,7 +15074,7 @@
       "our_time": "17.86110451600007",
       "run_key": "COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:XGBoost:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1",
       "status": "ok",
-      "note": "similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; near-balanced sampling may be a no-op"
+      "note": "similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; sampling status requires recorded class counts; sampling was skipped by the near-balanced policy; unchanged class counts; no evidence of sampling benefit"
     },
     {
       "paper_table": 12,
@@ -15104,7 +15104,7 @@
       "our_time": "not run",
       "run_key": "",
       "status": "missing",
-      "note": "similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; near-balanced sampling may be a no-op"
+      "note": "similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; source size differs; sampling status requires recorded class counts"
     },
     {
       "paper_table": 12,
@@ -15134,7 +15134,7 @@
       "our_time": "79.24612517600008",
       "run_key": "COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1",
       "status": "ok",
-      "note": "similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner; source size differs; near-balanced sampling may be a no-op"
+      "note": "similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses labelled surrogate meta-learner; source size differs; sampling status requires recorded class counts; sampling was skipped by the near-balanced policy; unchanged class counts; no evidence of sampling benefit"
     },
     {
       "paper_table": 12,
@@ -15149,7 +15149,7 @@
       "our_time": "32.596472076000055",
       "run_key": "COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1",
       "status": "ok",
-      "note": "similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner; source size differs; near-balanced sampling may be a no-op"
+      "note": "similar configuration, not exact replication; split/parameters may differ; re-implementation, not reference code; our primary comparison uses true LogitBoost meta-learner; source size differs; sampling status requires recorded class counts; sampling was skipped by the near-balanced policy; unchanged class counts; no evidence of sampling benefit"
     },
     {
       "paper_table": 12,

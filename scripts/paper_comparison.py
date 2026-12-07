@@ -23,6 +23,17 @@ FIELDS = ("paper_table", "track", "model", "reducer", "variant", "seed", "paper_
           "paper_time", "our_time", "run_key", "status", "note")
 
 
+def recorded_sampling_skip(row):
+    if row.get("track") != "heart" or row.get("status") != "ok" or row.get("sampler") not in ("ProWRAS_reimplementation", "LoRAS_reimplementation"):
+        return False
+    try:
+        before, after = (json.loads(row.get(field) or "null") for field in ("class_counts_before", "class_counts_after"))
+        return (isinstance(before, list) and len(before) == 2 and all(isinstance(n, int) and n > 0 for n in before)
+                and before == after and abs(before[0] - before[1]) / max(before) <= .01)
+    except (ValueError, TypeError):
+        return False
+
+
 def normal_status(row):
     return {"ok": "ok", "failed": "failed", "unavailable": "blocked", "started": "blocked",
             "interrupted": "blocked"}.get(row.get("status"), "blocked")
@@ -60,6 +71,8 @@ def match_result(paper, variant, matches, markers=(), seed=42, note=""):
         elif status == "failed":
             result["our_values"] = "failed"
         result["note"] += ("; " + row["error"]) if row.get("error") else ""
+        if recorded_sampling_skip(row):
+            result["note"] += "; sampling was skipped by the near-balanced policy; unchanged class counts; no evidence of sampling benefit"
     elif markers:
         result.update(status="blocked", run_key="; ".join(markers), note=note + "; pre-fit marker without terminal result")
     return result
@@ -103,7 +116,7 @@ def build(root=ROOT, catalog_path=None):
         if model == "PaRSEL":
             notes += "; our primary comparison uses labelled surrogate meta-learner"
         if track == "heart":
-            notes += "; source size differs; near-balanced sampling may be a no-op"
+            notes += "; source size differs; sampling status requires recorded class counts"
         if table == 4:
             matches = [r for r in ledgers["tuning_results"] if r.get("track") == track and r.get("model") == model
                        and r.get("sampler") == sampler and r.get("reducer") == reducer]

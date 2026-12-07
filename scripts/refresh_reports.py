@@ -7,10 +7,12 @@ from collections import Counter
 
 from scripts.evidence_report import read_rows
 from scripts.evidence_report import render as render_evidence
-from scripts.paper_comparison import markdown, value_tuple, write_outputs
+from scripts.paper_comparison import markdown, recorded_sampling_skip, value_tuple, write_outputs
 
 START = "<!-- GENERATED-PAPER-COMPARISON:START -->"
 END = "<!-- GENERATED-PAPER-COMPARISON:END -->"
+HEART_START = "<!-- GENERATED-HEART-INTERPRETATION:START -->"
+HEART_END = "<!-- GENERATED-HEART-INTERPRETATION:END -->"
 
 
 def replace_block(text, body):
@@ -48,11 +50,60 @@ def e3_table(summary):
     return "\n".join(lines)
 
 
+def heart_interpretation(root):
+    """Describe recorded sampling and target outcomes without choosing a model."""
+    from scripts.final_status import maximum, metric_inventory
+    records = [r for r in read_rows(root / "results" / "component_experiments.csv")
+               if r.get("track") == "heart" and r.get("status") == "ok"
+               and r.get("sampler") in ("ProWRAS_reimplementation", "LoRAS_reimplementation")]
+    skipped = [row for row in records if recorded_sampling_skip(row)]
+    lines = ["### Current observed heart result and sampling interpretation", ""]
+    if skipped:
+        counts = sorted({row["class_counts_before"] for row in skipped})
+        lines += [(f"In {len(skipped)} recorded heart ProWRAS/LoRAS re-implementation rows, the near-balanced policy **skipped sampling**. "
+                  f"Training class counts before and after are identical: {'; '.join(counts)}. "
+                  "These rows follow the configured no-balancing path and provide **no evidence of a ProWRAS or LoRAS sampling benefit**. "
+                  "The names identify requested re-implementations, not reference code; no synthetic observations were added in those final training fits."), ""]
+        paired = 0
+        for a in skipped:
+            if a["sampler"] != "ProWRAS_reimplementation":
+                continue
+            for b in skipped:
+                fields = ("model", "reducer", "meta", "bases", "seed")
+                if b["sampler"] == "LoRAS_reimplementation" and all(a.get(k) == b.get(k) for k in fields):
+                    metrics = ("accuracy", "precision", "recall", "f1_binary", "roc_auc", "tn", "fp", "fn", "tp")
+                    if all(a.get(k) and a.get(k) == b.get(k) for k in metrics):
+                        paired += 1
+        if paired:
+            lines += [(f"The {paired} matched ProWRAS/LoRAS model pairs have identical recorded metrics. "
+                      "Prediction vectors were not saved in this component ledger, so equality of every individual prediction cannot be independently checked here."), ""]
+    else:
+        lines += ["No successful heart ProWRAS/LoRAS row with verified unchanged, near-balanced class counts is recorded; no sampling-skip claim can be verified.", ""]
+    honest = [r for name, group in metric_inventory(root).items() if name.startswith("heart:") for r in group]
+    top = maximum(honest, "accuracy")
+    if top:
+        accuracy = float(top["accuracy"])
+        verdict = "No eligible saved heart result reached 95% or 98% accuracy." if accuracy < .95 else f"At least 95% reached: yes; at least 98% reached: {'yes' if accuracy >= .98 else 'no'}."
+        lines += [(f"The largest eligible recorded heart accuracy is **{100 * accuracy:.4f}%**, with ROC-AUC {float(top['roc_auc']):.6f}, "
+                  f"under `{top['run_key']}`. "
+                  f"{verdict} "
+                  "This is an observed result, not a theoretical ceiling or a forecast for unfinished experiments."), ""]
+    else:
+        lines += ["No eligible heart test result exists; the 95%/98% outcome is unverified.", ""]
+    raw = next((r for r in read_rows(root / "results" / "heart_clean_v2.csv")
+                if r.get("run_key") == "HEART:CLEAN:raw_raw:XGBoost:none:max_f1:clean_v2" and r.get("status") == "ok"), None)
+    if raw:
+        lines += [(f"Historical raw-heart XGBoost recorded ROC-AUC {float(raw['roc_auc']):.6f} under `{raw['run_key']}`. "
+                  "Accuracy depends on the decision threshold; AUC measures ranking. These model/reducer comparisons do not isolate threshold effects or establish a causal sampling improvement."), ""]
+    return "\n".join(lines).rstrip()
+
+
 def heart_review(root, summary):
     from scripts.final_status import maximum, metric_inventory, metric_lines
     lines = ["# Heart target review — generated from ledgers", "",
              ("Regenerate with `python -m scripts.paper_comparison --refresh`. No test score is used to choose a model. "
              "Table 12's published values are claims, not optimisation targets. The source sizes, averaging conventions and implementations differ."), "",
+             heart_interpretation(root), "",
              "## Observed honest results", "", *metric_lines(root), "",
              "## Current Table 12 comparisons", "", markdown(primary(summary, 12)), "",
              "## Historical heart rows (not newly certified)", "",
@@ -122,6 +173,12 @@ def slides(root, summary, statuses):
                 "Code availability and successful evaluation are separate. This deck never fills missing cells with targets.</p>")]
     sections.append("<h2>Evaluation status</h2>" + "".join(f"<p>{html.escape(name)}: {html.escape(value)}</p>" for name, value in statuses.items()) +
                     "<p>ProWRAS/LoRAS: re-implementation, not reference code. Surrogate and true LogitBoost remain distinct.</p>")
+    paragraphs = []
+    for paragraph in heart_interpretation(root).split("\n\n")[1:]:
+        rendered = re.sub(r"\*\*(.*?)\*\*", r"<strong>\1</strong>", html.escape(paragraph))
+        rendered = re.sub(r"`(.*?)`", r"<code>\1</code>", rendered)
+        paragraphs.append(f"<p>{rendered}</p>")
+    sections.append("<h2>Observed heart results: sampling was checked</h2>" + "".join(paragraphs))
     if summary.get("e3_results"):
         rendered = "<table><thead><tr><th>Track / model / bases</th><th>Status</th><th>Accuracy / AUC</th><th>Run key</th></tr></thead><tbody>"
         for row in summary["e3_results"]:
@@ -151,7 +208,7 @@ def slides(root, summary, statuses):
     sections.append("<h2>External validation limits</h2><p>diabetes_shared_features_v1 uses only age, BMI and glucose. "
                     "It is not the final eight-feature model. Pima glucose is a different measurement; population and diagnosis differences remain. "
                     "No missing predictors are manufactured. Word export requires optional python-docx; see the runbook.</p>")
-    style = "body{margin:0;background:#142330;color:#eef5fa;font:18px Arial}section{display:none;padding:28px;box-sizing:border-box;min-height:100vh}section.active{display:block}table{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}td,th{padding:6px;border:1px solid #607585;overflow-wrap:anywhere;text-align:left}th{background:#25495d}h2{margin-top:0}p{line-height:1.4}footer{margin-top:15px;font-size:14px}@media print{@page{size:A3 landscape;margin:10mm}body{background:white;color:#142330}section,section.active{display:block;min-height:0;break-after:page;padding:0}section:last-of-type{break-after:auto}th{background:#e3edf2}table{font-size:11px}td,th{padding:4px}}"
+    style = "body{margin:0;background:#142330;color:#eef5fa;font:18px Arial}section{display:none;padding:28px;box-sizing:border-box;min-height:100vh}section.active{display:block}table{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}td,th{padding:6px;border:1px solid #607585;overflow-wrap:anywhere;text-align:left}th{background:#25495d}h2{margin-top:0}p{line-height:1.4;overflow-wrap:anywhere}footer{margin-top:15px;font-size:14px}@media print{@page{size:A3 landscape;margin:10mm}body{background:white;color:#142330}section,section.active{display:block;min-height:0;break-after:page;padding:0}section:last-of-type{break-after:auto}th{background:#e3edf2}table{font-size:11px}td,th{padding:4px}}"
     count = len(sections)
     body = "".join(f'<section class="slide {"active" if i==0 else ""}">{content}<footer>{i+1}/{count} · Source: docs/generated/paper_comparison.json</footer></section>' for i, content in enumerate(sections))
     script = "const s=[...document.querySelectorAll('section')];let i=0;function go(n){i=Math.max(0,Math.min(s.length-1,n));s.forEach((e,j)=>e.classList.toggle('active',j===i))}document.addEventListener('keydown',e=>{if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();go(i+1)}if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();go(i-1)}});"
@@ -173,6 +230,13 @@ def refresh(root, summary=None):
                   f"Historical and matched paper-protocol variants: [generated Table {table}](generated/paper_table_{table:02}.md)."]
     report = root / "docs" / "final_report.md"
     original = report.read_text()
+    heart_block = HEART_START + "\n" + heart_interpretation(root) + "\n" + HEART_END
+    if HEART_START in original and HEART_END in original:
+        original = original[:original.index(HEART_START)] + heart_block + original[original.index(HEART_END) + len(HEART_END):]
+    elif "## Executive Summary" in original:
+        original = original.replace("## Executive Summary", "## Executive Summary\n\n" + heart_block, 1)
+    else:
+        original = original.rstrip() + "\n\n" + heart_block + "\n"
     protocol = render_evidence(read_rows(root / "results" / "paper_protocol_replication.csv"), read_rows(root / "results" / "component_experiments.csv"))
     (root / "docs" / "evidence_status.md").write_text(protocol + "\n")
     pstart, pend = "<!-- PAPER-PROTOCOL-REPLICATION:START -->", "<!-- PAPER-PROTOCOL-REPLICATION:END -->"

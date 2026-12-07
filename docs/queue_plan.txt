@@ -1,12 +1,12 @@
 J1: clean_v2 audit/remainder | {'done': 12} | remaining ETA=0.000s | dependencies=none
 J2: ProWRAS/LoRAS re-implementations + LDA | {'done': 8} | remaining ETA=0.000s | dependencies=none
 J3: true LogitBoost vs surrogate | {'done': 4} | remaining ETA=0.000s | dependencies=J2
+J6: prespecified protocol A vs C | {'done': 1, 'pending': 9} | remaining ETA=unknown (9 untimed; known subtotal 0.000s) | dependencies=none
 J4: LightGBM/CatBoost stacks and standalone | {'done': 2, 'blocked': 1, 'pending': 7} | remaining ETA=unknown (7 untimed; known subtotal 0.000s) | dependencies=none
   BLOCKED: pre-fit marker without terminal evidence: COMPONENT:diabetes:f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b:PaRSEL:ROS:none:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost,LightGBM,CatBoost:seed42:components_v1
-J5: MWMOTE/RWOS + LDA/RFE | {'pending': 40} | remaining ETA=unknown (40 untimed; known subtotal 0.000s) | dependencies=none
-J6: prespecified protocol A vs C | {'done': 1, 'pending': 9} | remaining ETA=unknown (9 untimed; known subtotal 0.000s) | dependencies=none
-J7: remaining eight-balancer full grid | {'pending': 272, 'done': 8, 'shared': 40} | remaining ETA=unknown (272 untimed; known subtotal 0.000s) | dependencies=J2,J5
 J8: frozen grouped training-only CV search | {'pending': 2} | remaining ETA=unknown (2 untimed; known subtotal 0.000s) | dependencies=none
+J5: MWMOTE/RWOS + LDA/RFE | {'pending': 40} | remaining ETA=unknown (40 untimed; known subtotal 0.000s) | dependencies=none
+J7: remaining eight-balancer full grid | {'pending': 272, 'done': 8, 'shared': 40} | remaining ETA=unknown (272 untimed; known subtotal 0.000s) | dependencies=J2,J5
 J9: Pima: separate diabetes_shared_features_v1 model | {'blocked': 1} | remaining ETA=unknown (blocked; not executable) | dependencies=none
   BLOCKED: Missing native Pima file: /home/hemchand/Major project/data/pima.csv; no automatic download or adaptation
 Total remaining ETA: unknown; known subtotal=0.000s; untimed unique cells=330. Blocked jobs are excluded, not complete.

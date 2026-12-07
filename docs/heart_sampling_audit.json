@@ -1,0 +1,27 @@
+{
+  "method": "Read-only reconstruction of the saved seed-42 grouped split and its five grouped training OOF folds; no estimator fit and no test scoring.",
+  "source_sha256": "21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c",
+  "policy_source_sha256": "e85dee3a6bb42dd1415c5389b08973c17943ec0ca9da3562f7b18453714f49fc",
+  "ledger_sha256": "ebeecbd9d618a17a00b01e4d7ed1c67bd71960c741d90cae0347cf539837b8d8",
+  "run_keys": [
+    "COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1",
+    "COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:XGBoost:ProWRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1",
+    "COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:LoRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1",
+    "COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:XGBoost:LoRAS_reimplementation:LDA:LogitBoost_surrogate:PAC,Ridge,SGD,XGBoost:seed42:components_v1",
+    "COMPONENT:heart:21a705d23381b0dfd6a6416da701b490744f1fc3b47e9ff3db3968c420ffa10c:PaRSEL:ProWRAS_reimplementation:LDA:LogitBoost_true:PAC,Ridge,SGD,XGBoost:seed42:components_v1"
+  ],
+  "outer_counts_before": [
+    "[28016, 27983]"
+  ],
+  "outer_counts_after": [
+    "[28016, 27983]"
+  ],
+  "oof_sampling_skipped_per_fold": [
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "interpretation": "All five reconstructed OOF training folds satisfy the unchanged near-balanced skip policy. The ledger reports unchanged final-fit counts. Matched ProWRAS/LoRAS rows have identical recorded metrics; prediction vectors were not saved in the component ledger."
+}

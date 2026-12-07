@@ -3,8 +3,8 @@ import hashlib
 
 import pytest
 
-from scripts import final_status, run_queue
-from scripts.execute_master import commit_paths, consecutive_failures
+from scripts import final_status, refresh_reports, run_queue
+from scripts.execute_master import ORDER, commit_paths, consecutive_failures
 from scripts.export_deliverables import markdown_html
 
 
@@ -64,8 +64,9 @@ def test_track_filter_and_budget_cli_validation():
 
 
 def test_markdown_pdf_html_preserves_table_cells():
-    content = markdown_html("# Synthetic\n\n| Run | Score |\n|---|---|\n| key | not run |\n")
+    content = markdown_html("<!-- GENERATED-HIDDEN -->\n# Synthetic\n\n| Run | Score |\n|---|---|\n| key | not run |\n")
     assert "<table>" in content and "not run" in content and "A4 landscape" in content
+    assert "GENERATED-HIDDEN" not in content
     assert hashlib.sha256(content.encode()).digest()
 
 
@@ -82,3 +83,29 @@ def test_commit_allowlist_excludes_source_data_archives_and_caches():
     assert paths and "scripts/run_queue.py" in paths
     assert all(not p.endswith(".zip") and "__pycache__" not in p and not p.startswith(".venv") for p in paths)
     assert not {"results/config.json", "cardio_train.csv", "diabetes_prediction_dataset.csv"} & set(paths)
+
+
+def test_remaining_queue_and_master_prioritise_protocol_before_grid():
+    expected = ("J6", "J4", "J8", "J5", "J7", "J9")
+    assert ORDER[2:] == expected
+    actual = tuple(dict.fromkeys(c.job for c in run_queue.plan() if c.job not in ("J1", "J2", "J3")))
+    assert actual == expected
+
+
+def test_heart_skip_claim_requires_recorded_unchanged_near_balanced_counts(tmp_path):
+    row = {"run_key": "synthetic:heart", "track": "heart", "model": "PaRSEL", "sampler": "ProWRAS_reimplementation",
+           "status": "ok", "accuracy": ".729", "roc_auc": ".789", "split_protocol": "fully_group_safe", "test_predictor_overlap_rows": "0",
+           "class_counts_before": "[50, 50]", "class_counts_after": "[50, 50]"}
+    path = ledger(tmp_path, [row])
+    before = path.read_bytes()
+    text = refresh_reports.heart_interpretation(tmp_path)
+    assert "**skipped sampling**" in text and "no evidence of a ProWRAS or LoRAS sampling benefit" in text
+    assert "No eligible saved heart result reached 95% or 98%" in text
+    assert path.read_bytes() == before
+    ledger(tmp_path, [dict(row, class_counts_before="[70, 30]", class_counts_after="[70, 70]")])
+    assert "**skipped sampling**" not in refresh_reports.heart_interpretation(tmp_path)
+
+
+def test_heart_skip_claim_is_not_invented_from_missing_counts(tmp_path):
+    ledger(tmp_path, [{"run_key": "synthetic:no-counts", "track": "heart", "sampler": "LoRAS_reimplementation", "status": "ok"}])
+    assert "no sampling-skip claim can be verified" in refresh_reports.heart_interpretation(tmp_path)

@@ -1,23 +1,30 @@
 # Ordered terminal queue — execution update 2026-12-07
 
-## Current stop and exact resume
+## Current priority and exact resume
+
+The remaining priority is **J6, J4, J8, J5, J7**, with J9 conditional on native external data and provenance. J2/J3 are complete. J6 comes first because it tests the prespecified matched protocol comparison; no model settings or training-only search space changed. No overnight jobs are launched from this environment.
 
 The detached setsid/nohup fallback received an interruption at **2026-12-07 10:02:49 Asia/Kolkata** when the agent turn was interrupted. Its fitting child was killed and the queue lock released. tmux was unavailable. The runner therefore did not survive this interruption, so the master's persistence stop condition applies: **no further production experiments will be launched from this environment**. The host/window-closing survival guarantee is unverified. This is an interrupted attempt, not a failed or timeout ledger row. J2 and J3 are complete; J4 has two successful diabetes stacks, seven cells not run, and one interrupted combined-stack cell blocked by its original marker.
 
 Run this in **your own terminal**, after checking no queue/master is alive:
 
 ```bash
-tmux new -s run
+sudo apt install tmux  # only if missing; run from your own terminal
 cd ~/"Major project" && source .venv/bin/activate
+git push mine HEAD:major-project-parsel-extension
+tmux new -s run
 PYTHONPATH=. python -m scripts.run_queue --list
+PYTHONPATH=. python -m scripts.run_queue --run --only J6 --stop-on-error
+PYTHONPATH=. python -m scripts.execute_master --boundary-only J6
 PYTHONPATH=. python -m scripts.run_queue --run --only J4 --stop-on-error
 PYTHONPATH=. python -m scripts.execute_master --boundary-only J4
-PYTHONPATH=. python -m scripts.execute_master --from-job J5
+PYTHONPATH=. python -m scripts.run_queue --run --only J8 --stop-on-error
+PYTHONPATH=. python -m scripts.execute_master --boundary-only J8
 # detach: Ctrl+B then D; reattach: tmux attach -t run
 # check: make queue-status
 ```
 
-If tmux is not installed, install it from your terminal (`sudo apt install tmux`) before starting. The default J4 command **skips the blocked combined stack** and runs the other pending cells. Its exit 2 reports incompleteness; execute the following commands on separate lines as shown. J5 onward run in the frozen order J5, J6, J8, J7, J9. The J7 wall cap is 24 hours, with diabetes first. J9 remains blocked without both native `data/pima.csv` and its matching provenance JSON. No Pima input was downloaded or adapted.
+If tmux is not installed, install it from your terminal (`sudo apt install tmux`) before starting. The default J4 command **skips the blocked combined stack** and runs the other pending cells. Its exit 2 reports incompleteness; execute the following commands on separate lines as shown. After tonight's J6/J4/J8 sequence, `python -m scripts.execute_master --from-job J5` runs J5, J7, then conditional J9. A single-command equivalent for tonight is `PYTHONPATH=. python -m scripts.execute_master --from-job J6 --until-job J8`; it performs the boundary audits, exports and local commits automatically. The J7 wall cap is 24 hours, with diabetes first. J9 remains blocked without both native `data/pima.csv` and its matching provenance JSON. No Pima input was downloaded or adapted.
 
 The interrupted cell's existing key is:
 
@@ -35,9 +42,9 @@ The environment did not perform this recovery. No terminal score for that interr
 
 ## Authorised master execution
 
-Production execution began on 2026-12-07 using the explicitly authorised `setsid`/`nohup` fallback because tmux is unavailable. See `logs/queue_run.log`, `logs/master_run.log`, `logs/master_state.json`, and generated [FINAL_STATUS.md](FINAL_STATUS.md). Only start the commands below when `make queue-status` and the master PID/lock show no live runner. No command pushes.
+Production execution began on 2026-12-07 using the explicitly authorised `setsid`/`nohup` fallback because tmux is unavailable. See `logs/queue_run.log`, `logs/master_run.log`, `logs/master_state.json`, and generated [FINAL_STATUS.md](FINAL_STATUS.md). Only start the commands below when `make queue-status` and the master PID/lock show no live runner. The master never pushes; the explicit user-requested backup command above pushes the current branch to `mine/major-project-parsel-extension`.
 
-The master runner executes **J2, J3, J4, J5, J6, J8, J7, J9**. Each job uses the same queue lock, markers and native ledgers. A failed cell ends that job; the master records and audits it, commits locally, then moves to the next job without retrying. Three consecutive unsuccessful jobs stop launching. J9 is skipped as blocked without native Pima/provenance. J7 enumerates diabetes before heart and stops before claiming a cell if the cell's full hard cap would exceed its 86,400-second wall budget. Remaining cells are not run, not failed or invented results.
+The master defaults to **J6, J4, J8, J5, J7, J9**. Completed J2/J3 remain independently selectable. Each job uses the same queue lock, markers and native ledgers. A failed cell ends that job; the master records and audits it, commits locally, then moves to the next job without retrying. Three consecutive unsuccessful jobs stop launching. J9 is skipped as blocked without native Pima/provenance. J7 enumerates diabetes before heart and stops before claiming a cell if the cell's full hard cap would exceed its 86,400-second wall budget. Remaining cells are not run, not failed or invented results.
 
 ```bash
 cd ~/"Major project" && source .venv/bin/activate
@@ -57,12 +64,12 @@ tail -n 20 logs/master_run.log
 make queue-status
 
 # Resume at the first incomplete job; terminal and blocking evidence are reused:
-PYTHONPATH=. python -m scripts.execute_master --from-job J3
+PYTHONPATH=. python -m scripts.execute_master --from-job J6
 # Independent bounded grid command, only if no master/queue is running:
 PYTHONPATH=. python -m scripts.run_queue --run --only J7 --track diabetes --max-wall-seconds 86400 --stop-on-error
 ```
 
-`--until-job J6` limits the master to the first five jobs. Do not use the queue's numeric `--until J8` to implement this order because it places J7 before J8. Never erase markers. A prior marker without a terminal row requires review and an explicit new recovery version; the master never invents one.
+`--until-job J8` limits the master to tonight's J6/J4/J8 sequence. The queue's `--until` filters job numbers rather than the priority prefix: `--until J8` would also select J7, so use explicit `--only` or the master for this order. Never erase markers. A prior marker without a terminal row requires review and an explicit new recovery version; the master never invents one.
 
 At each job boundary the master regenerates comparisons/reports, runs pytest, ruff, the append-only/duplicate audit and the report verifier, exports Word/PDF and all slides, prints modified/staged files, and commits locally. The only accepted verifier flags are the recorded 68 clean_v1 duplicate rows and the incomplete 59/1,152 legacy protocol grid. Any new verifier failure stops execution.
 
@@ -76,7 +83,7 @@ PYTHONPATH=. python -m scripts.export_deliverables
 
 Exports: `docs/export/final_report.docx`, `docs/export/final_report.pdf`, `presentation_pack/slides/presentation.pdf`, and report copies under `presentation_pack/report/`. `docs/export/manifest.json` hashes the exported sources/artifacts. Chrome/Chromium must be installed locally for PDF export. Word uses python-docx; Markdown-to-HTML uses mistune. These are optional export dependencies pinned separately from the experiment environment. The slide PDF prints all sections, not only the currently active HTML slide.
 
-Use this queue instead of launching the old whole-grid commands. **No production queue run or calibration was launched while implementing it.** The only fitted smoke uses a tiny synthetic dataset and a scratch ledger outside the project. Current ordered status is saved in [queue_plan.txt](queue_plan.txt); regenerate it with `--list` because it is a snapshot.
+Use this queue instead of launching the old whole-grid commands. The original code-and-test development launched no production queue or calibration; the later production execution and its persistence stop are recorded above. The only fitted smoke uses a tiny synthetic dataset and a scratch ledger outside the project. Current ordered status is saved in [queue_plan.txt](queue_plan.txt); regenerate it with `--list` because it is a snapshot.
 
 ## User terminal commands
 
@@ -86,8 +93,8 @@ Install tmux locally if needed (`sudo apt install tmux`); this environment could
 tmux new -s run
 cd ~/"Major project" && source .venv/bin/activate
 PYTHONPATH=. python -m scripts.run_queue --list
-PYTHONPATH=. python -m scripts.run_queue --dry-run --until J3
-PYTHONPATH=. python -m scripts.run_queue --run --until J3 --stop-on-error
+PYTHONPATH=. python -m scripts.run_queue --dry-run --only J6
+PYTHONPATH=. python -m scripts.run_queue --run --only J6 --stop-on-error
 ```
 
 Detach: **Ctrl+B then D**. Reattach: `tmux attach -t run`. Check from a second terminal: `make queue-status`.
@@ -97,7 +104,7 @@ Nohup alternative, run only in your own terminal:
 ```bash
 cd ~/"Major project"
 mkdir -p logs
-nohup env PYTHONPATH=. .venv/bin/python -m scripts.run_queue --run --until J3 --stop-on-error > logs/queue_console.log 2>&1 < /dev/null &
+nohup env PYTHONPATH=. .venv/bin/python -m scripts.execute_master --from-job J6 --until-job J8 > logs/queue_console.log 2>&1 < /dev/null &
 ```
 
 Neither tmux nor nohup makes a process survive a reboot. They preserve it across terminal closure; after a reboot, rerun the queue. The durable ledger/marker state determines what can resume safely.
@@ -107,13 +114,13 @@ Neither tmux nor nohup makes a process survive a reboot. They preserve it across
 | Job | Scope | Current distinct work | Remaining ETA | Dependencies |
 |---|---|---|---|---|
 | J1 | Audit all A/B/C cleaning populations × four existing model/reducer combinations | All 12 configurations already terminal; no six remaining | 0 seconds of fitting | None |
-| J2 | ProWRAS/LoRAS re-implementations + LDA; PaRSEL and XGBoost; diabetes then heart, seed 42 | 8 pending | Unknown: these exact methods have no fit_seconds yet | None |
-| J3 | ProWRAS re-implementation/LDA stack, true LogitBoost vs surrogate; both tracks | 2 new true-meta cells; 2 surrogate cells shared with J2 | Unknown | J2 supplies the shared comparator |
-| J4 | Each of LightGBM/CatBoost added separately to the base layer, both added together, and each standalone; both tracks | 10 pending | Unknown | None; fixed surrogate for base-layer comparisons |
-| J5 | MWMOTE/RWOS package implementations × LDA/RFE × PAC/Ridge/SGD/XGBoost/PaRSEL; diabetes then heart | 40 pending | Unknown | None |
+| J2 | ProWRAS/LoRAS re-implementations + LDA; PaRSEL and XGBoost; diabetes then heart, seed 42 | 8 complete | 0 seconds remaining | None |
+| J3 | ProWRAS re-implementation/LDA stack, true LogitBoost vs surrogate; both tracks | All 4 complete; 2 new true-meta cells plus 2 reused surrogate rows | 0 seconds remaining | J2 supplies the shared comparator |
 | J6 | Fixed PaRSEL + ROS + LDA, corrected A literal vs C leakage-free; diabetes seeds 42/0/1/2, heart seed 42 | 10 cells, one already terminal and nine pending | Unknown for missing cells | Matched cells required before claiming a gap |
-| J7 | 8 balancers × none/RFE/LDA/FA × five paper models; diabetes then heart | 320 planned cells, 48 shared with J2/J5; 272 additional pending | Unknown | J2/J5 shared cells execute earlier in the full queue |
+| J4 | Each of LightGBM/CatBoost added separately to the base layer, both added together, and each standalone; both tracks | 2 successful; 7 not run; 1 interrupted marker blocked | Unknown for remaining cells | None; fixed surrogate for base-layer comparisons |
 | J8 | Frozen grouped training-CV search, both tracks | Two runnable searches; per-fold checkpoints | Unknown | Committed frozen config and training data; no test-ledger rankings |
+| J5 | MWMOTE/RWOS package implementations × LDA/RFE × PAC/Ridge/SGD/XGBoost/PaRSEL; diabetes then heart | 40 pending | Unknown | None |
+| J7 | 8 balancers × none/RFE/LDA/FA × five paper models; diabetes then heart | 320 cells: 8 terminal from J2; 312 not run, including 40 shared with pending J5 | Unknown | J2/J5 shared cells execute earlier in the full queue |
 | J9 | Separate diabetes_shared_features_v1 external experiment | Implemented; blocked only until native Pima/provenance are supplied | Unknown | Native external data and provenance; never the final eight-feature model |
 
 These are counts from the queue plan and existing ledgers, not performance results. J1's historical stack rows retain their OOF limitations; completion does not retroactively certify them. J8 is now implemented with the frozen candidate bank and grouped nested training-CV workflow described below. J9 now names the separate three-feature experiment; it never loads the final eight-feature model. Native Pima data and its provenance are still missing, so no external result is claimed. See `docs/tuning_and_external_protocols.md` for the frozen designs and measurement warning.
@@ -127,10 +134,10 @@ PYTHONPATH=. python -m scripts.run_queue --list
 PYTHONPATH=. python -m scripts.run_queue --dry-run
 PYTHONPATH=. python -m scripts.run_queue --status
 PYTHONPATH=. python -m scripts.run_queue --run --only J6 --stop-on-error
-PYTHONPATH=. python -m scripts.run_queue --run --until J3 --stop-on-error
+PYTHONPATH=. python -m scripts.run_queue --run --only J6 --stop-on-error
 make queue-list
 make queue-status
-make queue QUEUE_ARGS='--until J3 --stop-on-error'
+make queue QUEUE_ARGS='--only J6 --stop-on-error'
 ```
 
 `--only 6` and `--until 3` are accepted aliases for J6/J3. J6 runs only the ten prespecified cells, never the 1,152-cell grids. J7 is the 320-cell component grid, not a request to finish the legacy protocol grids. Dry-run prints each exact configuration, native run key, ledger, fit cap, state, timing evidence and the applicable job command. Shared cells are labelled and excluded from the remaining ETA. Listing/status/dry-run load no model or dataset into an estimator and create no result or lock files.

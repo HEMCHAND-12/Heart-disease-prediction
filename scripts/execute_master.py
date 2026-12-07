@@ -16,7 +16,7 @@ from pathlib import Path
 from scripts import final_status, run_queue
 
 ROOT = Path(__file__).resolve().parents[1]
-ORDER = ("J2", "J3", "J4", "J5", "J6", "J8", "J7", "J9")
+ORDER = ("J2", "J3", "J6", "J4", "J8", "J5", "J7", "J9")
 
 
 def job_success(cells):
@@ -95,7 +95,7 @@ def consecutive_failures(previous, success):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--from-job", choices=ORDER, default="J2")
+    parser.add_argument("--from-job", choices=ORDER, default="J6")
     parser.add_argument("--until-job", choices=ORDER, default="J9")
     parser.add_argument("--j7-wall-seconds", type=float, default=86400)
     parser.add_argument("--boundary-only", choices=ORDER)
